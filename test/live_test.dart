@@ -158,6 +158,36 @@ void main() {
       );
     });
 
+    test('a camera that restarts is given the chosen view again', () async {
+      await open();
+      await c.read(liveProvider.notifier).setView(1);
+      camera.emitFrame();
+      await tick();
+
+      // Power-cycled: the link drops, and the camera comes back showing Both.
+      camera.dropLink();
+      await tick();
+      camera.viewIndex = 2;
+      camera.restoreLink();
+      await tick();
+      expect(camera.viewIndex, 1);
+      expect(c.read(liveProvider).viewIndex, 1);
+    });
+
+    test(
+      'without a choice, the view follows the camera after it restarts',
+      () async {
+        await open();
+        expect(c.read(liveProvider).viewIndex, 2);
+        camera.dropLink();
+        await tick();
+        camera.viewIndex = 0;
+        camera.restoreLink();
+        await tick();
+        expect(c.read(liveProvider).viewIndex, 0);
+      },
+    );
+
     test(
       'closing the screen stops the stream and releases the screen',
       () async {

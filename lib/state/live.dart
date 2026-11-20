@@ -86,6 +86,10 @@ class LiveController extends Notifier<LiveState> {
   int _failures = 0;
   int _frames = 0;
   int _ticks = 0;
+
+  /// The view the user picked here. A camera that restarts comes back with its own
+  /// default (Both), so it is asked for this one again.
+  int? _chosenView;
   bool _disposed = false;
 
   /// The camera link itself is down; the stream reopens when it is back.
@@ -181,6 +185,7 @@ class LiveController extends Notifier<LiveState> {
       _failures = 0;
       _nudged = false;
       _open();
+      _restoreView();
     } else if (previous == LinkState.connected || _waitingForLink) {
       _waitingForLink = true;
       _timer?.cancel();
@@ -277,10 +282,34 @@ class LiveController extends Notifier<LiveState> {
     _open();
   }
 
+  /// Back after the link was lost (the camera may have restarted): the view the user
+  /// picked, or else whatever the camera shows now.
+  Future<void> _restoreView() async {
+    final chosen = _chosenView;
+    // The camera's web server can take a moment after its Wi-Fi is back.
+    for (var attempt = 0; attempt < 3 && !_disposed; attempt++) {
+      try {
+        if (chosen == null) {
+          final index = await _api.viewIndex();
+          if (!_disposed && index != null) {
+            state = state.copyWith(viewIndex: index);
+          }
+        } else {
+          await _api.setViewIndex(chosen);
+          if (!_disposed) state = state.copyWith(viewIndex: chosen);
+        }
+        return;
+      } catch (_) {
+        await Future<void>.delayed(ref.read(liveRetryDelayProvider));
+      }
+    }
+  }
+
   /// Switches which picture the camera sends. Returns an error message, or null.
   Future<String?> setView(int index) async {
     try {
       await _api.setViewIndex(index);
+      _chosenView = index;
       if (!_disposed) state = state.copyWith(viewIndex: index);
       return null;
     } catch (e) {
