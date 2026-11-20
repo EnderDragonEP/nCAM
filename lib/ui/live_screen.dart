@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
+import '../state/dock.dart';
 import '../state/downloads.dart';
 import '../state/live.dart';
 import '../state/pip.dart';
+import 'picture_page.dart';
 import 'zoomable_view.dart';
 
 class LiveScreen extends ConsumerStatefulWidget {
@@ -19,15 +21,42 @@ class LiveScreen extends ConsumerStatefulWidget {
   ConsumerState<LiveScreen> createState() => _LiveScreenState();
 }
 
-class _LiveScreenState extends ConsumerState<LiveScreen> {
+class _LiveScreenState extends ConsumerState<LiveScreen>
+    with AutoHidingBars<LiveScreen> {
   /// Tells the picture how to sit (the fit button).
   final _fitCommand = FitCommand();
   PictureFit _fit = PictureFit.whole;
+  late final DockHiddenController _dock;
+
+  @override
+  bool get pictureZoomed => _fit != PictureFit.whole;
+
+  @override
+  void onBarsShown(bool shown) => _dock.set(!shown);
+
+  @override
+  void initState() {
+    super.initState();
+    _dock = ref.read(dockHiddenProvider.notifier);
+    startBars();
+  }
 
   @override
   void dispose() {
+    stopBars();
     _fitCommand.dispose();
+    // Not while the page is being taken down: the shell is building then.
+    if (!barsShown) {
+      final dock = _dock;
+      Future.microtask(() => dock.set(false));
+    }
     super.dispose();
+  }
+
+  void _onFit(PictureFit fit) {
+    setState(() => _fit = fit);
+    // Back to the whole picture: the bars return (and stay where they may).
+    if (fit == PictureFit.whole) touchBars();
   }
 
   @override
@@ -38,6 +67,153 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final frame = live.frame;
     final view = live.viewIndex;
     final l = context.l10n;
+    final landscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    watchBars(context, landscape: landscape);
+
+    final picture = Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        if (frame != null)
+          // Pinch to fill the screen or zoom in, as in the player; zoomed in, the
+          // picture spreads under the bars.
+          ZoomableView(
+            aspectRatio: _aspectOf(frame),
+            clip: false,
+            fitCommand: _fitCommand,
+            onPinch: hideBarsForZoom,
+            onFitChanged: _onFit,
+            child: Image.memory(
+              frame,
+              fit: BoxFit.fill,
+              // Keep showing the previous picture until the next one is decoded.
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        if (live.status == LiveStatus.playing)
+          Positioned(left: 8, top: 8, child: _LimitedNotice(live)),
+        if (live.status == LiveStatus.connecting)
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: Colors.white),
+                const SizedBox(height: 12),
+                Text(
+                  live.message?.call(l) ?? l.liveStarting,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        if (live.status == LiveStatus.failed)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    live.message?.call(l) ?? l.liveStoppedShort,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: controller.retry,
+                    child: Text(l.tryAgain),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+
+    final topBar = SizedBox(
+      height: kToolbarHeight,
+      child: Row(
+        children: [
+          if (onBack != null)
+            BackButton(color: Colors.white, onPressed: onBack)
+          else if (Navigator.canPop(context))
+            const BackButton(color: Colors.white)
+          else
+            const SizedBox(width: 8),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              l.liveTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 20),
+            ),
+          ),
+          if (frame != null)
+            FitButton(
+              color: Colors.white,
+              current: [_fit],
+              onPressed: (fit) {
+                _fitCommand.apply(fit);
+                touchBars();
+              },
+            ),
+          const PipButton(color: Colors.white),
+          if (live.status == LiveStatus.playing)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Text(
+                l.fps(live.framesPerSecond),
+                style: const TextStyle(color: Colors.white70),
+              ),
+            )
+          else
+            const SizedBox(width: 4),
+        ],
+      ),
+    );
+
+    final bottomBar = view == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.all(12),
+            // Only as tall as the buttons: the bar must not reach over the picture.
+            child: Center(
+              heightFactor: 1,
+              child: Theme(
+                data: ThemeData.dark(useMaterial3: true),
+                child: SegmentedButton<int>(
+                  segments: [
+                    for (final i in {0, 1, 2, view}.toList()..sort())
+                      ButtonSegment(
+                        value: i,
+                        // Checked on the real camera.
+                        label: Text(switch (i) {
+                          0 => l.front,
+                          1 => l.rear,
+                          2 => l.both,
+                          _ => l.viewNumber(i + 1),
+                        }),
+                      ),
+                  ],
+                  selected: {view},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) async {
+                    touchBars();
+                    final messenger = ScaffoldMessenger.of(context);
+                    final error = await controller.setView(s.first);
+                    if (error != null) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(l.viewSwitchFailed(error))),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ),
+          );
 
     return PipHost(
       // Closing the floating window ends the live stream.
@@ -45,125 +221,24 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       pipChild: _LivePip(live: live),
       child: Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          leading: onBack == null ? null : BackButton(onPressed: onBack),
-          title: Text(l.liveTitle),
-          actions: [
-            if (frame != null)
-              FitButton(current: [_fit], onPressed: _fitCommand.apply),
-            const PipButton(color: Colors.white),
-            if (live.status == LiveStatus.playing)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: Text(
-                    l.fps(live.framesPerSecond),
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (frame != null)
-                      // Pinch to fill the screen or zoom in, as in the player.
-                      ZoomableView(
-                        aspectRatio: _aspectOf(frame),
-                        fitCommand: _fitCommand,
-                        onFitChanged: (f) => setState(() => _fit = f),
-                        child: Image.memory(
-                          frame,
-                          fit: BoxFit.fill,
-                          // Keep showing the previous picture until the next one is
-                          // decoded.
-                          gaplessPlayback: true,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        ),
-                      ),
-                    if (live.status == LiveStatus.playing)
-                      Positioned(left: 8, top: 8, child: _LimitedNotice(live)),
-                    if (live.status == LiveStatus.connecting)
-                      Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              live.message?.call(l) ?? l.liveStarting,
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (live.status == LiveStatus.failed)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                live.message?.call(l) ?? l.liveStoppedShort,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                              const SizedBox(height: 12),
-                              FilledButton(
-                                onPressed: controller.retry,
-                                child: Text(l.tryAgain),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (view != null)
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Theme(
-                    data: ThemeData.dark(useMaterial3: true),
-                    child: SegmentedButton<int>(
-                      segments: [
-                        for (final i in {0, 1, 2, view}.toList()..sort())
-                          ButtonSegment(
-                            value: i,
-                            // Checked on the real camera.
-                            label: Text(switch (i) {
-                              0 => l.front,
-                              1 => l.rear,
-                              2 => l.both,
-                              _ => l.viewNumber(i + 1),
-                            }),
-                          ),
-                      ],
-                      selected: {view},
-                      showSelectedIcon: false,
-                      onSelectionChanged: (s) async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final error = await controller.setView(s.first);
-                        if (error != null) {
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(l.viewSwitchFailed(error))),
-                          );
-                        }
-                      },
-                    ),
-                  ),
-                ),
-            ],
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: toggleBars,
+          child: PictureLayout(
+            landscape: landscape,
+            picture: picture,
+            top: FadingBar(
+              shown: barsShown,
+              top: true,
+              fadeKey: const ValueKey('live-top-bar'),
+              child: topBar,
+            ),
+            bottom: FadingBar(
+              shown: barsShown,
+              top: false,
+              fadeKey: const ValueKey('live-bottom-bar'),
+              child: bottomBar,
+            ),
           ),
         ),
       ),

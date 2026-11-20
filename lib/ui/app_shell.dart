@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
 import '../state/camera_watch.dart';
+import '../state/dock.dart';
 import '../state/dock_side.dart';
 import '../state/pip.dart';
 import '../state/session.dart';
@@ -88,7 +89,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         // Inside the floating window only the picture is shown.
         bottomNavigationBar: ref.watch(pipProvider.select((s) => s.inPip))
             ? null
-            : const Dock(),
+            : _FadingDock(hidden: ref.watch(dockHiddenProvider)),
       ),
     );
   }
@@ -286,6 +287,26 @@ class _DockItem extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The dock, faded away (and out of reach) while a picture page has hidden its bars. It
+/// keeps its place, so nothing on the page moves.
+class _FadingDock extends StatelessWidget {
+  const _FadingDock({required this.hidden});
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: hidden,
+      child: AnimatedOpacity(
+        key: const ValueKey('dock'),
+        opacity: hidden ? 0 : 1,
+        duration: const Duration(milliseconds: 200),
+        child: const Dock(),
       ),
     );
   }

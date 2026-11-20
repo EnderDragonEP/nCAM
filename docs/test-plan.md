@@ -223,8 +223,9 @@ These are the ones that decide whether the app can replace the official one.
 | L10 | Turn on the largest font size; look at the dock and home page. | Nothing cut off or overlapping. | |
 | L11 | Press and hold the Record button with your thumb, with it on the right and then on the left (Settings). | The button grows to about twice its size above your thumb while pressed, so the stop icon and the ring stay visible; it stays on the screen and shrinks back when you let go. | |
 | L12 | Hold the Record button and, while the ring fills, roll or slide your thumb around on the enlarged button. Then try again sliding well off it. | Rolling on the big button keeps the hold going and recording stops when the ring is full. Sliding well off calls it off: the button shrinks and recording carries on. | |
-| L13 | Live view: pinch out, pinch in, zoom further and drag, in portrait and in landscape. | As in H20. The live picture keeps updating while zoomed. | |
+| L13 | Live view: note where the title, buttons and view picker are. Pinch to zoom in, tap the picture, wait 3 s; then turn to landscape. | Nothing moves. As soon as two fingers zoom, the bars and the dock fade and the picture spreads under them; a tap brings them back, see-through, and they fade again after about 3 s. In landscape they fade too. The live picture keeps updating while zoomed. | |
 | L14 | Live view while a clip downloads; then walk away from the camera until the picture slows. | A small "Live view limited: a clip is downloading" note, then "weak Wi-Fi (… dBm)" or "slow connection". It goes away when things are normal again. | |
+| L15 | Live view (also in the floating window): pick Rear, then power-cycle the camera. | After it reconnects the picture is still the rear one, and the picker still shows Rear. | |
 
 ## M. Appearance (added 2026-11-13)
 

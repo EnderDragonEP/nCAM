@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +15,7 @@ import '../state/downloads.dart';
 import '../state/pip.dart';
 import '../state/session.dart';
 import 'format.dart';
+import 'picture_page.dart';
 import 'zoomable_view.dart';
 
 enum PlayerView { front, rear, both }
@@ -24,9 +24,8 @@ enum PlayerView { front, rear, both }
 /// taking the sound) shows as paused, and, with both clips, that the rear keeps step.
 const playerCheckInterval = Duration(milliseconds: 500);
 
-/// How long overlaid controls stay up untouched, unless the phone's accessibility
-/// settings ask for longer.
-const playerControlsTimeout = Duration(seconds: 3);
+/// How long bars over the clips stay up untouched (see [controlsTimeout]).
+const playerControlsTimeout = controlsTimeout;
 
 /// The playback speeds offered.
 const playerSpeeds = [
@@ -42,21 +41,6 @@ const playerSpeeds = [
   3.0,
   4.0,
 ];
-
-/// How long on-screen controls may stay before hiding by themselves: Android's "time to
-/// take action" accessibility setting when it is longer than [playerControlsTimeout].
-final controlsTimeoutProvider = FutureProvider<Duration>((ref) async {
-  const fallback = playerControlsTimeout;
-  try {
-    final ms = await const MethodChannel('ncam/camera')
-        .invokeMethod<int>('controlsTimeout', {'ms': fallback.inMilliseconds});
-    return ms == null || ms < fallback.inMilliseconds
-        ? fallback
-        : Duration(milliseconds: ms);
-  } catch (_) {
-    return fallback;
-  }
-});
 
 /// When the rear clip is too far out of step to catch up gently, it jumps this far
 /// ahead of the front, because the jump itself takes a moment in these files.
@@ -75,7 +59,8 @@ class PlayerScreen extends ConsumerStatefulWidget {
   ConsumerState<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends ConsumerState<PlayerScreen> {
+class _PlayerScreenState extends ConsumerState<PlayerScreen>
+    with AutoHidingBars<PlayerScreen> {
   /// The clip that leads: the one shown, or the front clip when both are shown. The
   /// controls, the position and the picture-in-picture window follow it.
   VideoPlayerController? _main;
@@ -112,17 +97,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// A clip on screen comes from the camera rather than the phone.
   bool _streaming = false;
 
-  bool _controlsShown = true;
-  Timer? _hideControls;
   bool _immersive = false;
-  Duration _hideAfter = playerControlsTimeout;
-
-  /// A screen reader is on: controls never hide by themselves.
-  bool _accessible = false;
 
   /// How each clip on screen sits; a clip not listed shows whole.
   final _fits = <Object, PictureFit>{};
   bool get _isZoomed => _fits.values.any((f) => f != PictureFit.whole);
+
+  @override
+  bool get pictureZoomed => _isZoomed;
 
   /// Keeps the pictures (and their zoom) when the layout around them changes.
   final _pictureKey = GlobalKey();
@@ -135,7 +117,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     super.initState();
     _transport = ref.read(transportProvider)..keepScreenOn(true).ignore();
     _check = Timer.periodic(playerCheckInterval, (_) => _checkClips());
-    ref.read(controlsTimeoutProvider.future).then((d) => _hideAfter = d);
+    startBars();
     _open(_view);
   }
 
@@ -143,7 +125,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   void dispose() {
     _generation++;
     _check?.cancel();
-    _hideControls?.cancel();
+    stopBars();
     _fitCommand.dispose();
     _main?.dispose();
     _rear?.dispose();
@@ -285,7 +267,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     setState(() => _playing = true);
     _quiet = 2;
     _stalled = 0;
-    _touchControls();
+    touchBars();
     final v = m.value;
     if (v.duration > Duration.zero && v.position >= v.duration) {
       await _seek(Duration.zero);
@@ -300,7 +282,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   Future<void> _pause() async {
     if (mounted) setState(() => _playing = false);
-    _touchControls();
+    touchBars();
     await Future.wait([?_main?.pause(), ?_rear?.pause()]);
   }
 
@@ -309,7 +291,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final m = _main;
     if (m == null) return;
     _quiet = 2;
-    _touchControls();
+    touchBars();
     final r = _rear;
     await Future.wait([
       m.seekTo(_clamp(position, m.value.duration)),
@@ -324,13 +306,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final m = _main;
     if (m == null) return;
     _quiet = 2;
-    _touchControls();
+    touchBars();
     await m.seekTo(_clamp(position, m.value.duration));
   }
 
   Future<void> _setSpeed(double speed) async {
     setState(() => _speed = speed);
-    _touchControls();
+    touchBars();
     await _main?.setPlaybackSpeed(speed);
     await _rear?.setPlaybackSpeed(speed * _rearFactor);
   }
@@ -418,51 +400,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
   }
 
-  // ---- Overlaid controls -------------------------------------------------------------
-
-  bool _landscape = false;
-
-  /// The bars hide by themselves whenever they lie over the clips (landscape, or a
-  /// zoomed picture spreading under them), but never with a screen reader on.
-  bool get _autoHide => (_landscape || _isZoomed) && !_accessible;
-
-  void _showControls() {
-    _hideControls?.cancel();
-    if (!_controlsShown && mounted) setState(() => _controlsShown = true);
-  }
-
-  /// Shows the controls and, where they hide by themselves, hides them again after a
-  /// while.
-  void _touchControls() {
-    _showControls();
-    if (!_autoHide) return;
-    _hideControls = Timer(_hideAfter, () {
-      if (mounted && _autoHide) setState(() => _controlsShown = false);
-    });
-  }
-
-  /// Two fingers on a picture: the bars get out of the way at once. A tap brings them
-  /// back.
-  void _hideForZoom() {
-    if (_accessible || !mounted) return;
-    _hideControls?.cancel();
-    if (_controlsShown) setState(() => _controlsShown = false);
-  }
-
   void _onFit(Object clip, PictureFit fit) {
     if (!mounted) return;
     setState(() => _fits[clip] = fit);
     // Back to the whole picture: the bars return (and stay where they may).
-    if (!_isZoomed) _touchControls();
-  }
-
-  void _toggleControls() {
-    if (_controlsShown && _autoHide) {
-      _hideControls?.cancel();
-      setState(() => _controlsShown = false);
-    } else {
-      _touchControls();
-    }
+    if (!_isZoomed) touchBars();
   }
 
   /// Landscape hides the status and navigation bars so the clips get the screen.
@@ -493,7 +435,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   // where it must stop (see _pair).
                   clip: false,
                   fitCommand: _fitCommand,
-                  onPinch: _hideForZoom,
+                  onPinch: hideBarsForZoom,
                   onFitChanged: (f) => _onFit(c, f),
                   child: picture,
                 )
@@ -585,31 +527,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         selected: {_view},
         showSelectedIcon: false,
         onSelectionChanged: (s) {
-          _touchControls();
+          touchBars();
           if (s.first != _view) _open(s.first);
         },
-      ),
-    );
-  }
-
-  /// Fades a bar in and out; hidden bars cannot be tapped.
-  Widget _overlay({required Widget child, required bool top}) {
-    return IgnorePointer(
-      ignoring: !_controlsShown,
-      child: AnimatedOpacity(
-        key: ValueKey(top ? 'player-top-bar' : 'player-bottom-bar'),
-        opacity: _controlsShown ? 1 : 0,
-        duration: const Duration(milliseconds: 200),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
-              end: top ? Alignment.bottomCenter : Alignment.topCenter,
-              colors: const [Color(0xB0000000), Color(0x00000000)],
-            ),
-          ),
-          child: SafeArea(top: top, bottom: !top, child: child),
-        ),
       ),
     );
   }
@@ -625,7 +545,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     ref.listen(sessionProvider.select((s) => s.connected), (was, now) {
       if (now && was != true && _main == null && _error != null) _open(_view);
     });
-    _accessible = MediaQuery.accessibleNavigationOf(context);
     final r = widget.recording;
     bool saved(CameraFile? f) => f != null && local.containsKey(f.name);
     bool playable(CameraFile? f) => saved(f) || (f != null && _onCamera(f));
@@ -646,13 +565,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final ratio = main?.value.aspectRatio ?? 16 / 9;
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    if (landscape != _landscape) {
-      // Turned: the bars now lie over the clips (or no longer do).
-      _landscape = landscape;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _touchControls();
-      });
-    }
+    watchBars(context, landscape: landscape);
     _setImmersive(landscape && !inPip);
 
     final Widget picture = _error != null
@@ -754,7 +667,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               ],
               onPressed: (fit) {
                 _fitCommand.apply(fit);
-                _touchControls();
+                touchBars();
               },
             ),
           const PipButton(color: Colors.white),
@@ -777,48 +690,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ),
             ],
           );
-    final top = _overlay(top: true, child: topBar);
-    final bottom = _overlay(top: false, child: bottomBar);
-
-    final Widget body;
-    if (landscape) {
-      // The clips get the whole screen, the bars float over them. The camera cut-out
-      // takes one side; both sides give way so the clips stay centred.
-      final pad = MediaQuery.paddingOf(context);
-      final side = math.max(pad.left, pad.right);
-      body = Stack(
-        children: [
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: side),
-              child: pictureHere,
-            ),
-          ),
-          Positioned(left: 0, right: 0, top: 0, child: top),
-          Positioned(left: 0, right: 0, bottom: 0, child: bottom),
-        ],
-      );
-    } else {
-      // The clips get the space between the bars; zoomed in, a clip may spread
-      // under them, where it shows through.
-      body = CustomMultiChildLayout(
-        delegate: _BetweenBars(),
-        children: [
-          LayoutId(id: _Slot.picture, child: pictureHere),
-          LayoutId(id: _Slot.top, child: top),
-          LayoutId(id: _Slot.bottom, child: bottom),
-        ],
-      );
-    }
     final page = Scaffold(
       backgroundColor: Colors.black,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _toggleControls,
-        child: body,
+        onTap: toggleBars,
+        child: PictureLayout(
+          landscape: landscape,
+          picture: pictureHere,
+          top: FadingBar(
+            shown: barsShown,
+            top: true,
+            fadeKey: const ValueKey('player-top-bar'),
+            child: topBar,
+          ),
+          bottom: FadingBar(
+            shown: barsShown,
+            top: false,
+            fadeKey: const ValueKey('player-bottom-bar'),
+            child: bottomBar,
+          ),
+        ),
       ),
     );
-
     return PipHost(
       // Like YouTube: only a clip that is playing goes into the window by itself.
       autoEnter: _playing,
@@ -1028,32 +922,6 @@ class _SpeedButton extends StatelessWidget {
 /// The clip is not (or no longer) in the phone's gallery.
 class _NotSaved implements Exception {
   const _NotSaved();
-}
-
-enum _Slot { picture, top, bottom }
-
-/// Portrait: the bars at the top and bottom, the clips in the space between them. The
-/// clips are painted first, so a zoomed one that spreads past its space shows through
-/// the bars.
-class _BetweenBars extends MultiChildLayoutDelegate {
-  @override
-  void performLayout(Size size) {
-    final bar = BoxConstraints(
-      minWidth: size.width,
-      maxWidth: size.width,
-      maxHeight: size.height,
-    );
-    final top = layoutChild(_Slot.top, bar);
-    final bottom = layoutChild(_Slot.bottom, bar);
-    final height = math.max(0.0, size.height - top.height - bottom.height);
-    layoutChild(_Slot.picture, BoxConstraints.tight(Size(size.width, height)));
-    positionChild(_Slot.top, Offset.zero);
-    positionChild(_Slot.picture, Offset(0, top.height));
-    positionChild(_Slot.bottom, Offset(0, size.height - bottom.height));
-  }
-
-  @override
-  bool shouldRelayout(_BetweenBars oldDelegate) => false;
 }
 
 /// Clips only along one [edge] of the child, leaving the other sides open.

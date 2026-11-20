@@ -103,10 +103,58 @@ void main() {
     await b.up();
     await tester.pumpAndSettle();
     expect(tester.state<ZoomableViewState>(view).fit, PictureFit.zoomed);
+    // The bars went away for the pinch; a tap brings them, and the button, back.
+    await tester.tapAt(area.center);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Best fit'));
     await tester.pumpAndSettle();
     expect(tester.state<ZoomableViewState>(view).fit, PictureFit.whole);
     expect(tester.state<ZoomableViewState>(view).scale, 1);
+  });
+
+  testWidgets('zoomed in, the bars and the dock get out of the way', (
+    tester,
+  ) async {
+    await openLive(tester);
+    double opacity(String key) =>
+        tester.widget<AnimatedOpacity>(find.byKey(ValueKey(key))).opacity;
+    final view = find.byType(ZoomableView);
+    final area = tester.getRect(view);
+    final top = tester.getCenter(find.text('Live view'));
+
+    final a = await tester.startGesture(area.center - const Offset(50, 0));
+    final b = await tester.startGesture(area.center + const Offset(50, 0));
+    for (var i = 1; i <= 5; i++) {
+      await a.moveTo(area.center - Offset(50.0 + 40 * i, 0));
+      await b.moveTo(area.center + Offset(50.0 + 40 * i, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    expect(opacity('live-top-bar'), 0);
+    expect(opacity('live-bottom-bar'), 0);
+    expect(opacity('dock'), 0);
+    // Nothing moved, and the zoomed picture spreads under the bars.
+    expect(tester.getRect(view), area);
+    expect(tester.getCenter(find.text('Live view')), top);
+    expect(tester.getRect(find.byType(Image)).height, greaterThan(area.height));
+
+    // A tap brings everything back; zoomed, it fades again.
+    await tester.tapAt(area.center);
+    await tester.pumpAndSettle();
+    expect(opacity('live-bottom-bar'), 1);
+    expect(opacity('dock'), 1);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(opacity('dock'), 0);
+
+    // Leaving the page brings the dock back for the others.
+    await tester.tapAt(area.center);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(opacity('dock'), 1);
   });
 
   testWidgets('a download sharing the link is named', (tester) async {
