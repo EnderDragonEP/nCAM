@@ -170,6 +170,9 @@ Results here were reported as working in general; the individual checks were not
 | H26 | Player (one clip, then Both) and live view: tap the fit button next to the picture-in-picture button a few times; then zoom in by hand and tap it again. | It switches between "Best fit" (the whole picture) and "Zoomed to fill" (no black bars, edges cut off), with a short label each time. Zoomed in by hand, the first tap goes back to Best fit. With Both, both clips follow. | |
 | H27 | Play in portrait, then turn to landscape (one clip and Both); also pause in landscape. | The bars fade after about 3 s, playing or paused, since they lie over the clips; a tap brings them back. | |
 | H28 | Both, portrait and landscape: zoom into the front clip, then the rear one. | The bars fade as soon as you pinch. Each zoomed clip spreads under the bars and off the screen's edges, but never over the other clip. | |
+| H29 | First start after updating: open Samsung Gallery, and a file manager on `Download/nCAM`. | The two pictures from 23 Nov are now in `Pictures/nCAM` (Gallery shows them) and no longer in `Download/nCAM`. | |
+| H30 | Saved → tap the picture item, then its Front and Rear chips. | A picture viewer opens on the one tapped (not "This clip isn't on the phone"). Front / Rear / Both switch between them; pinching and the fit button zoom as in the player. The thumbnail shows the picture. | |
+| H31 | Take a picture with the camera, then in Recordings (recording or not): find it, tap 🖼, then download it. | It is listed with a picture icon and no length; the viewer shows it straight from the camera. Downloaded, it lands in `Pictures/nCAM`. | |
 
 ## I. Settings (new)
 

@@ -47,6 +47,7 @@ Measured with `tools/camtest.py` from the phone, **while the camera was recordin
 | View index (3028) | `0` = front, `1` = rear, `2` = both side by side. The camera's own screen also has the front picture with the rear one small in its top-left corner; the app offers that as `3` ("Inset"), **not yet confirmed** (test plan F10). |
 | Clip rollover | 2016 resets every 10 minutes (loop length 2003 = 3). |
 | Recording + download + live view | All three at once work (11-19): the camera keeps recording, files download, and live view plays, though the live picture stutters a little while a download runs (they share the ~1.3 MB/s link). |
+| Pictures (11-23) | Kept in `/Novatek/Photo/`, which did not exist before the first picture. Named like clips: `2026_1123_121453_001A.JPG` (front) and `…_002B.JPG` (rear), about 300 KB each, with their own sequence numbers. 3015 lists them (with recording stopped); the thumbnail command 4001 returned an 8 KB JPEG for each. When 3015 is refused the app reads `/Novatek/Photo/` as well as `/Novatek/Movie/`. |
 
 Not yet run: T9 (idle timeout), thumbnails with recording stopped, and whether stopping recording alone (`2001 par=0`, without playback mode) gives the same speed-up.
 

@@ -11,7 +11,7 @@ import '../state/session.dart';
 import 'clip_thumbnail.dart';
 import 'fast_mode.dart';
 import 'format.dart';
-import 'player_screen.dart';
+import 'picture_screen.dart';
 import 'recording_search.dart';
 
 enum LensFilter { both, front, rear }
@@ -429,14 +429,12 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
     );
   }
 
-  void _play(Recording r) {
-    final lens = _visibleFiles(r).firstOrNull?.lens ?? Lens.front;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PlayerScreen(recording: r, lens: lens),
-      ),
-    );
-  }
+  /// Plays a recording, or shows a picture, from the phone or the camera.
+  void _play(Recording r) => openRecording(
+    context,
+    r,
+    _visibleFiles(r).firstOrNull?.lens ?? Lens.front,
+  );
 
   void _onFile(FileView v) {
     final downloader = ref.read(downloaderProvider);
@@ -458,14 +456,7 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
             .read(recordingsProvider)
             .where((r) => r.files.any((f) => f.name == v.file.name))
             .firstOrNull;
-        if (recording != null) {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  PlayerScreen(recording: recording, lens: v.file.lens),
-            ),
-          );
-        }
+        if (recording != null) openRecording(context, recording, v.file.lens);
       case FileStatus.writing:
         break;
     }
@@ -591,11 +582,17 @@ class _RecordingTile extends StatelessWidget {
                         SizedBox(
                           height: 28,
                           child: IconButton(
-                            tooltip: l.playFromCamera,
+                            tooltip: r.isPhoto
+                                ? l.showPicture
+                                : l.playFromCamera,
                             padding: EdgeInsets.zero,
                             iconSize: 22,
                             onPressed: onPlay,
-                            icon: const Icon(Icons.play_circle_outline),
+                            icon: Icon(
+                              r.isPhoto
+                                  ? Icons.photo_outlined
+                                  : Icons.play_circle_outline,
+                            ),
                           ),
                         ),
                       if (!selecting && !r.beingWritten)
@@ -718,7 +715,7 @@ class _FileChip extends StatelessWidget {
       FileStatus.saved => (
         Icon(Icons.check_circle, size: 18, color: scheme.primary),
         l.chipSaved(lens),
-        l.play,
+        view.file.isPhoto ? l.showPicture : l.play,
       ),
     };
     return Tooltip(

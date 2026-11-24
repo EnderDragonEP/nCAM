@@ -230,14 +230,31 @@ class FakeCameraTransport implements CameraTransport {
     final q = Uri.parse(url).queryParameters;
     final cmd = int.tryParse(q['cmd'] ?? '');
     final String body;
-    if (cmd == null &&
-        Uri.parse(url).path == '/Novatek/Movie/' &&
-        folderPageAvailable) {
+    final path = Uri.parse(url).path;
+    // The picture folder exists once the camera has taken a picture.
+    final folder = switch (path) {
+      '/Novatek/Movie/' => 'Movie',
+      '/Novatek/Photo/' when files.any((f) => f.folder == 'Photo') => 'Photo',
+      _ => null,
+    };
+    if (cmd == null && folder != null && folderPageAvailable) {
       _grow();
+      final listed = [
+        for (final f in files)
+          if (f.folder == folder) f,
+      ];
+      return HttpReply(
+        200,
+        const {'server': 'hfs/1.00.000', 'content-type': 'text/html'},
+        Uint8List.fromList(utf8.encode(folderPageHtml(listed, folder: folder))),
+      );
+    }
+    final picture = files.where((f) => f.isPhoto && f.path == path);
+    if (cmd == null && picture.isNotEmpty) {
       return HttpReply(200, const {
         'server': 'hfs/1.00.000',
-        'content-type': 'text/html',
-      }, Uint8List.fromList(utf8.encode(folderPageHtml(files))));
+        'content-type': 'image/jpeg',
+      }, Uint8List.fromList(pictureBytes));
     }
     switch (cmd) {
       case 3012:
@@ -422,8 +439,14 @@ class FakeCameraTransport implements CameraTransport {
     }
   }
 
+  /// What the camera sends for any of its pictures: the smallest JPEG.
+  static const pictureBytes = [0xFF, 0xD8, 0xFF, 0xD9];
+
   /// The folder page as the real camera's web server writes it.
-  static String folderPageHtml(List<FakeFile> files) {
+  static String folderPageHtml(
+    List<FakeFile> files, {
+    String folder = 'Movie',
+  }) {
     String size(int b) => b >= 1024 * 1024
         ? '${(b / (1024 * 1024)).toStringAsFixed(2)} MB'
         : b >= 1024
@@ -431,11 +454,11 @@ class FakeCameraTransport implements CameraTransport {
         : '$b B';
     final p = StringBuffer(
       '<html>\n<body>\n<div id=folderlabel>folder</div>\n'
-      '<div id=folder>/Novatek/Movie</div>\n<div id=body>\n<table cellpadding=5>\n'
+      '<div id=folder>/Novatek/$folder</div>\n<div id=body>\n<table cellpadding=5>\n'
       '<th>Filename\n<th>Filesize\n<th>Filetime\n',
     );
     for (final f in files) {
-      final href = '/Novatek/Movie/${f.name}';
+      final href = '/Novatek/$folder/${f.name}';
       p.write(
         '<tr><td><a href="$href"><b>${f.name}</b></a><td align=right> ${size(f.size)}'
         '<td align=right>${_stamp(f.time)}\n'
@@ -454,7 +477,7 @@ class FakeCameraTransport implements CameraTransport {
     for (final f in files) {
       b.write(
         '<ALLFile><File>\n<NAME>${f.name}</NAME>\n'
-        '<FPATH>A:\\Novatek\\Movie\\${f.name}</FPATH>\n<SIZE>${f.size}</SIZE>\n'
+        '<FPATH>A:\\Novatek\\${f.folder}\\${f.name}</FPATH>\n<SIZE>${f.size}</SIZE>\n'
         '<TIMECODE>1567333109</TIMECODE>\n<TIME>${_stamp(f.time)}</TIME>\n'
         '<ATTR>32</ATTR></File>\n</ALLFile>\n',
       );
@@ -506,6 +529,13 @@ class FakeFile {
   final String name;
   int size;
   DateTime time;
+
+  /// Pictures are kept in a folder of their own, as on the real camera.
+  bool get isPhoto => name.toLowerCase().endsWith('.jpg');
+  String get folder => isPhoto ? 'Photo' : 'Movie';
+
+  /// Where the camera's web server serves the file.
+  String get path => '/Novatek/$folder/$name';
 
   /// Still being written: grows and is re-stamped on every listing.
   bool recording;

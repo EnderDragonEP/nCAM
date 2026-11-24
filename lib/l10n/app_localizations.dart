@@ -1222,6 +1222,30 @@ abstract class AppLocalizations {
   /// **'This clip could not be played: {detail}'**
   String clipPlayFailed(String detail);
 
+  /// Tooltip of the button that opens a picture the camera took.
+  ///
+  /// In en, this message translates to:
+  /// **'View picture'**
+  String get showPicture;
+
+  /// No description provided for @pictureNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'This picture isn\'t on the phone, and the camera isn\'t connected to show it from.'**
+  String get pictureNotSaved;
+
+  /// No description provided for @pictureNotOnCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera no longer has this picture.'**
+  String get pictureNotOnCamera;
+
+  /// No description provided for @pictureShowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This picture could not be shown: {detail}'**
+  String pictureShowFailed(String detail);
+
   /// No description provided for @playbackSpeed.
   ///
   /// In en, this message translates to:

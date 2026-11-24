@@ -761,6 +761,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get showPicture => 'View picture';
+
+  @override
+  String get pictureNotSaved =>
+      'This picture isn\'t on the phone, and the camera isn\'t connected to show it from.';
+
+  @override
+  String get pictureNotOnCamera => 'The camera no longer has this picture.';
+
+  @override
+  String pictureShowFailed(String detail) {
+    return 'This picture could not be shown: $detail';
+  }
+
+  @override
   String get playbackSpeed => 'Playback speed';
 
   @override

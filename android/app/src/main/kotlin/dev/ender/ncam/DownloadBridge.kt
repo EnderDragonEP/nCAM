@@ -33,6 +33,10 @@ class DownloadBridge(private val activity: Activity, messenger: BinaryMessenger)
     }
 
     init {
+        // First on the single I/O thread, so the app's first look at its saved files
+        // already finds the pictures in their new place.
+        val app = activity.applicationContext
+        io.execute { DownloadService.movePicturesToGallery(app) }
         methods.setMethodCallHandler(this)
         events.setStreamHandler(this)
         fastEvents.setStreamHandler(object : EventChannel.StreamHandler {
@@ -134,6 +138,17 @@ class DownloadBridge(private val activity: Activity, messenger: BinaryMessenger)
                 try {
                     val uri = DownloadService.localUri(activity.applicationContext, name)
                     main.post { result.success(uri?.toString()) }
+                } catch (e: Exception) {
+                    main.post { result.error("io", e.message, null) }
+                }
+            }
+
+            // A picture saved on the phone, to show.
+            "readLocal" -> io.execute {
+                val name = call.argument<String>("name").orEmpty()
+                try {
+                    val bytes = DownloadService.readLocal(activity.applicationContext, name)
+                    main.post { result.success(bytes) }
                 } catch (e: Exception) {
                     main.post { result.error("io", e.message, null) }
                 }

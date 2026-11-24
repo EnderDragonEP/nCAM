@@ -10,8 +10,10 @@ import 'package:ncam/state/credentials.dart';
 import 'package:ncam/state/downloads.dart';
 import 'package:ncam/state/session.dart';
 import 'package:ncam/ui/clip_thumbnail.dart';
+import 'package:ncam/ui/picture_screen.dart';
 import 'package:ncam/ui/recording_search.dart';
 import 'package:ncam/ui/saved_screen.dart';
+import 'package:ncam/ui/zoomable_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -55,6 +57,30 @@ void main() {
     expect(find.text('Front · 68 MB'), findsOneWidget);
     expect(find.text('Rear · 66 MB'), findsOneWidget);
     expect(find.text('Front · 231 MB'), findsOneWidget);
+  });
+
+  testWidgets('a saved picture opens in the picture viewer', (tester) async {
+    // The two pictures from the phone (2026-11-23). Tapping one used to open the
+    // video player, which said the clip was not on the phone.
+    downloader.local.addAll({
+      '2026_1123_121453_001A.JPG': 289201,
+      '2026_1123_121453_002B.JPG': 320370,
+    });
+    await open(tester);
+    // Front and rear, taken together, are one item.
+    expect(find.text('12:14:53'), findsOneWidget);
+    expect(find.byIcon(Icons.photo_outlined), findsNWidgets(2));
+
+    await tester.tap(find.byIcon(Icons.photo_outlined).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(PictureScreen), findsOneWidget);
+    expect(find.textContaining("isn't on the phone"), findsNothing);
+    expect(find.byType(ZoomableView), findsOneWidget);
+    // It opened on the rear picture, the one tapped.
+    expect(
+      tester.widget<PictureScreen>(find.byType(PictureScreen)).lens,
+      Lens.rear,
+    );
   });
 
   testWidgets('deletes only the phone copy, after asking', (tester) async {

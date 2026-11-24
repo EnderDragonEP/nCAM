@@ -709,6 +709,20 @@
       }
     }
   },
+  "showPicture": "View picture",
+  "@showPicture": {
+    "description": "Tooltip of the button that opens a picture the camera took."
+  },
+  "pictureNotSaved": "This picture isn't on the phone, and the camera isn't connected to show it from.",
+  "pictureNotOnCamera": "The camera no longer has this picture.",
+  "pictureShowFailed": "This picture could not be shown: {detail}",
+  "@pictureShowFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "playbackSpeed": "Playback speed",
   "speedNormal": "Normal",
   "@speedNormal": {
