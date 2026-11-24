@@ -62,6 +62,19 @@ class LiveState {
   );
 }
 
+/// The camera's views (command 3028), checked on the real camera: front only, rear
+/// only, and both side by side.
+const liveViewFront = 0;
+const liveViewRear = 1;
+const liveViewBoth = 2;
+
+/// The front picture with the rear one small in its top-left corner, as the camera's
+/// own screen can show it.
+const liveViewInset = 3;
+
+/// The views the live screen offers. One the camera reports beyond these is offered too.
+const liveViews = [liveViewFront, liveViewRear, liveViewBoth, liveViewInset];
+
 /// Live pictures per second below which the live view counts as slowed down.
 const liveSlowFps = 12;
 

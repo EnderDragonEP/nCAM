@@ -89,7 +89,13 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                         ),
                       ),
                     if (live.status == LiveStatus.playing)
-                      Positioned(left: 8, top: 8, child: _LimitedNotice(live)),
+                      // The inset view has the rear picture in the top-left corner.
+                      Positioned(
+                        left: view == liveViewInset ? null : 8,
+                        right: view == liveViewInset ? 8 : null,
+                        top: 8,
+                        child: _LimitedNotice(live),
+                      ),
                     if (live.status == LiveStatus.connecting)
                       Center(
                         child: Column(
@@ -137,14 +143,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                     data: ThemeData.dark(useMaterial3: true),
                     child: SegmentedButton<int>(
                       segments: [
-                        for (final i in {0, 1, 2, view}.toList()..sort())
+                        for (final i in {...liveViews, view}.toList()..sort())
                           ButtonSegment(
                             value: i,
-                            // Checked on the real camera.
                             label: Text(switch (i) {
-                              0 => l.front,
-                              1 => l.rear,
-                              2 => l.both,
+                              liveViewFront => l.front,
+                              liveViewRear => l.rear,
+                              liveViewBoth => l.both,
+                              liveViewInset => l.inset,
                               _ => l.viewNumber(i + 1),
                             }),
                           ),

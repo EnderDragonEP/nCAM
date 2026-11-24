@@ -158,6 +158,20 @@ void main() {
       );
     });
 
+    test('offers the inset view: front, with the rear in a corner', () async {
+      await open();
+      expect(liveViews, contains(liveViewInset));
+      expect(
+        await c.read(liveProvider.notifier).setView(liveViewInset),
+        isNull,
+      );
+      expect(camera.viewIndex, 3);
+      expect(
+        camera.requests.last,
+        NovatekCameraApi(camera).commandUrl(3028, par: 3),
+      );
+    });
+
     test(
       'closing the screen stops the stream and releases the screen',
       () async {

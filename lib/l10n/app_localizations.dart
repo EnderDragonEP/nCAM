@@ -172,6 +172,12 @@ abstract class AppLocalizations {
   /// **'Both'**
   String get both;
 
+  /// Live view button: the front picture with the rear one small in its top-left corner.
+  ///
+  /// In en, this message translates to:
+  /// **'Inset'**
+  String get inset;
+
   /// No description provided for @play.
   ///
   /// In en, this message translates to:

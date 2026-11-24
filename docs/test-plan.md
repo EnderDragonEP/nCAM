@@ -115,6 +115,7 @@ Tests to run on the real phone (Galaxy S24 Ultra, Android 17) and the real camer
 | F7 | Leave Live view open for 15 minutes. | Picture keeps moving, the phone's screen stays on, the app does not slow down or heat the phone unusually. | |
 | F8 | With Live view open, power the camera off, then on. | "Reconnecting…", then either the picture returns or a "Try again" button that works once the camera is back. | |
 | F9 | Open Live view during a **fast** download (recording paused). | Either a picture or a clear message. Write down which. | |
+| F10 | Tap **Inset**. | The front picture fills the view with the rear one small in its top-left corner, as on the camera's own screen. The "Live view limited" note, if any, moves to the top right. If Inset shows something else (or nothing changes), write down what: the camera's number for that view may not be 3. | |
 
 ## G. Thumbnails and deleting from the camera
 

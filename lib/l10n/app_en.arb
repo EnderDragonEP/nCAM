@@ -28,6 +28,10 @@
   "@both": {
     "description": "Front and rear together."
   },
+  "inset": "Inset",
+  "@inset": {
+    "description": "Live view button: the front picture with the rear one small in its top-left corner."
+  },
   "play": "Play",
   "pause": "Pause",
   "back10": "Back 10 seconds",

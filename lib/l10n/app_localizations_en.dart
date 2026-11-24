@@ -49,6 +49,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get both => 'Both';
 
   @override
+  String get inset => 'Inset';
+
+  @override
   String get play => 'Play';
 
   @override
