@@ -658,6 +658,36 @@ abstract class AppLocalizations {
   /// **'Camera error: {detail}'**
   String cameraError(String detail);
 
+  /// No description provided for @vpnBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A VPN is blocking the camera'**
+  String get vpnBlockedTitle;
+
+  /// Home page card. {name} is the camera's Wi-Fi name.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone has joined {name}, but a VPN on this phone keeps nCAM on the VPN, so nothing reaches the camera. In the VPN app, exclude nCAM (look for split tunnelling, bypass or excluded apps), or turn the VPN off. If Android\'s \"Block connections without VPN\" is on for it, turn that off too. nCAM carries on by itself once it gets through.'**
+  String vpnBlockedBody(String name);
+
+  /// Live view message when a VPN blocks the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'A VPN on this phone is blocking the camera. Exclude nCAM from the VPN, or turn the VPN off.'**
+  String get vpnBlockedShort;
+
+  /// Button that opens Android's VPN settings.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN settings'**
+  String get vpnSettings;
+
+  /// No description provided for @vpnSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the VPN settings: {detail}'**
+  String vpnSettingsFailed(String detail);
+
   /// No description provided for @wifiRefused.
   ///
   /// In en, this message translates to:

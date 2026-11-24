@@ -228,6 +228,30 @@ void main() {
   });
 
   test(
+    'a VPN in the way is told apart, and clears once it lets the app through',
+    () async {
+      // Seen 2026-11-24: joined, but every request failed with EPERM.
+      final fake = FakeCameraTransport()..vpnBlocks = true;
+      final c = makeContainer(fake);
+      await settle(c);
+      await c.read(sessionProvider.notifier).connect('NoodleCam', 'secret');
+      var s = await settle(c);
+
+      expect(s.link, LinkState.connected);
+      expect(s.vpnBlocked, isTrue);
+      expect(s.error, isNull);
+      expect(s.status, isNull);
+
+      // nCAM excluded from the VPN: the next try gets through.
+      fake.vpnBlocks = false;
+      await c.read(sessionProvider.notifier).refresh();
+      s = await settle(c);
+      expect(s.vpnBlocked, isFalse);
+      expect(s.status!.firmware, 'DVR52AFHW3_YL_V3.19_TS');
+    },
+  );
+
+  test(
     'with no list and no page, recording can be paused to read it',
     () async {
       final fake = FakeCameraTransport()

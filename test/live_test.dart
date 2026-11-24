@@ -4,6 +4,7 @@ import 'package:ncam/l10n/l10n.dart';
 import 'package:ncam/camera/camera_api.dart';
 import 'package:ncam/camera/fake_transport.dart';
 import 'package:ncam/camera/novatek_parsers.dart';
+import 'package:ncam/camera/transport.dart';
 import 'package:ncam/state/credentials.dart';
 import 'package:ncam/state/live.dart';
 import 'package:ncam/state/session.dart';
@@ -170,6 +171,23 @@ void main() {
         camera.requests.last,
         NovatekCameraApi(camera).commandUrl(3028, par: 3),
       );
+    });
+
+    test('a VPN in the way stops live view at once, and says so', () async {
+      await open();
+      camera.emitFrame();
+      await tick();
+      camera.breakLive(
+        'SocketException: Binding socket to network 288 failed: EPERM',
+        code: TransportException.vpnBlocked,
+      );
+      await tick();
+      final s = c.read(liveProvider);
+      expect(s.status, LiveStatus.failed);
+      expect(s.message!(english), contains('VPN'));
+      // Neither reopened nor the link rebuilt: neither would get past the VPN.
+      expect(camera.liveOpened, hasLength(1));
+      expect(camera.connectCount, 1);
     });
 
     test(

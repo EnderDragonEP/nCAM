@@ -22,6 +22,8 @@
     <string name="watch_synced">Clock set at %1$s</string>
     <string name="watch_synced_new_clip">Clock set at %1$s · new clip started</string>
     <string name="watch_failed">Could not set the clock: %1$s</string>
+    <!-- A VPN on the phone stops the app from using the camera's Wi-Fi. -->
+    <string name="watch_failed_vpn">Could not set the clock: a VPN is blocking the camera. Exclude nCAM from the VPN.</string>
     <string name="watch_standby">Syncs when %1$s next starts</string>
     <string name="alert_not_recording">The camera is NOT recording</string>
     <string name="alert_not_recording_text">It did not start again after the clock was set.</string>

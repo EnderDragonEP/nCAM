@@ -2,6 +2,7 @@ package dev.ender.ncam
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.wifi.WifiInfo
@@ -10,6 +11,7 @@ import android.view.accessibility.AccessibilityManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -66,7 +68,10 @@ class CameraBridge(private val activity: Activity, messenger: BinaryMessenger) :
                         main.post {
                             if (liveReader === reader) {
                                 liveReader = null
-                                sink.error("stream_ended", error, null)
+                                val code =
+                                    if (error?.contains("EPERM") == true) VPN_BLOCKED
+                                    else "stream_ended"
+                                sink.error(code, error, null)
                             }
                         }
                     },
@@ -166,7 +171,7 @@ class CameraBridge(private val activity: Activity, messenger: BinaryMessenger) :
                         main.post { result.success(map) }
                     } catch (e: Exception) {
                         val msg = "${e.javaClass.simpleName}: ${e.message}"
-                        main.post { result.error("io", msg, null) }
+                        main.post { result.error(errorCode(e), msg, null) }
                     }
                 }
             }
@@ -216,6 +221,16 @@ class CameraBridge(private val activity: Activity, messenger: BinaryMessenger) :
                 }
             )
 
+            // Android's list of VPNs; each one's gear opens its settings.
+            "openVpnSettings" -> {
+                try {
+                    activity.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("io", e.message, null)
+                }
+            }
+
             "thumbnail" -> {
                 val url = call.argument<String>("url").orEmpty()
                 val key = call.argument<String>("key").orEmpty()
@@ -226,7 +241,7 @@ class CameraBridge(private val activity: Activity, messenger: BinaryMessenger) :
                         main.post { result.success(path) }
                     } catch (e: Exception) {
                         val msg = "${e.javaClass.simpleName}: ${e.message}"
-                        main.post { result.error("io", msg, null) }
+                        main.post { result.error(errorCode(e), msg, null) }
                     }
                 }
             }
@@ -321,7 +336,11 @@ class CameraBridge(private val activity: Activity, messenger: BinaryMessenger) :
         }, 3000)
     }
 
+    /** "vpn_blocked" when a VPN keeps the app off the camera's Wi-Fi, else "io". */
+    private fun errorCode(e: Exception) = if (CameraLink.blockedByVpn(e)) VPN_BLOCKED else "io"
+
     private companion object {
         const val REQUEST_SCAN = 4101
+        const val VPN_BLOCKED = "vpn_blocked"
     }
 }

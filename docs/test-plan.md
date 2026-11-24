@@ -51,6 +51,9 @@ Tests to run on the real phone (Galaxy S24 Ultra, Android 17) and the real camer
 | B4 | Connected: receive a message in a chat app. | Arrives normally. | |
 | B5 | Connected: in a browser, open `http://192.168.1.254`. | Does **not** load. Only nCAM can reach the camera, which is the intended design. | |
 | B6 | Disconnect in nCAM. Check the status bar and Android's Wi-Fi settings. | The phone is no longer on NoodleCam. | |
+| B7 | Turn the VPN on (nCAM not excluded from it) and connect. | Home page: "A VPN is blocking the camera" with what to do, not an EPERM error. **VPN settings** opens Android's VPN list. Live view says the same instead of retrying. | |
+| B8 | With B7's card showing, exclude nCAM in the VPN app (split tunnelling / excluded apps), or turn the VPN off. Do not touch nCAM. | Within about 5 s the card goes and the camera's status appears. Write down the VPN app's name and what its setting is called. | |
+| B9 | B7 with the background clock sync on and the app closed. | The clock-sync notification says a VPN is blocking the camera. | |
 
 ## C. Clock sync (goal 4: correct timestamps)
 

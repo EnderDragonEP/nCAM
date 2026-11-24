@@ -45,4 +45,43 @@ void main() {
     expect(find.text('3 recordings'), findsOneWidget);
     expect(fake.timeSet, isNotNull);
   });
+
+  testWidgets('a VPN in the way is explained until it lets the app through', (
+    tester,
+  ) async {
+    // Seen 2026-11-24: joined, but every request failed with EPERM.
+    final fake = FakeCameraTransport()..vpnBlocks = true;
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          transportProvider.overrideWithValue(fake),
+          downloaderProvider.overrideWithValue(FakeDownloader()),
+          credentialStoreProvider.overrideWithValue(
+            MemoryCredentialStore(const CameraCredentials('NoodleCam', 'x')),
+          ),
+          cameraRetryDelayProvider.overrideWithValue(Duration.zero),
+          clockProbeDelayProvider.overrideWithValue(Duration.zero),
+        ],
+        child: const MaterialApp(home: HomeScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connected to NoodleCam'), findsOneWidget);
+    expect(find.text('A VPN is blocking the camera'), findsOneWidget);
+    expect(find.textContaining('EPERM'), findsNothing);
+    await tester.tap(find.text('VPN settings'));
+    await tester.pump();
+    expect(fake.vpnSettingsOpened, 1);
+
+    // nCAM excluded from the VPN: the next status check gets through.
+    fake.vpnBlocks = false;
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('A VPN is blocking the camera'), findsNothing);
+    expect(find.text('DVR52AFHW3_YL_V3.19_TS'), findsOneWidget);
+  });
 }

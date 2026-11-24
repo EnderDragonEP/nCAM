@@ -375,6 +375,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get vpnBlockedTitle => 'A VPN is blocking the camera';
+
+  @override
+  String vpnBlockedBody(String name) {
+    return 'The phone has joined $name, but a VPN on this phone keeps nCAM on the VPN, so nothing reaches the camera. In the VPN app, exclude nCAM (look for split tunnelling, bypass or excluded apps), or turn the VPN off. If Android\'s \"Block connections without VPN\" is on for it, turn that off too. nCAM carries on by itself once it gets through.';
+  }
+
+  @override
+  String get vpnBlockedShort =>
+      'A VPN on this phone is blocking the camera. Exclude nCAM from the VPN, or turn the VPN off.';
+
+  @override
+  String get vpnSettings => 'VPN settings';
+
+  @override
+  String vpnSettingsFailed(String detail) {
+    return 'Could not open the VPN settings: $detail';
+  }
+
+  @override
   String wifiRefused(String detail) {
     return 'The camera didn\'t accept the new Wi-Fi settings: $detail';
   }

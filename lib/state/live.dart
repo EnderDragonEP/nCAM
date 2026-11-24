@@ -179,8 +179,9 @@ class LiveController extends Notifier<LiveState> {
               message: null,
             );
           },
-          onError: (Object e) =>
-              _onEnded((_) => e is TransportException ? e.message : '$e'),
+          onError: (Object e) => TransportException.isVpnBlocked(e)
+              ? _onVpnBlocked()
+              : _onEnded((_) => e is TransportException ? e.message : '$e'),
           onDone: () => _onEnded((AppLocalizations l) => l.liveStreamClosed),
         );
     _timer = Timer(ref.read(liveStartTimeoutProvider), _onSilent);
@@ -263,6 +264,13 @@ class LiveController extends Notifier<LiveState> {
       message: (AppLocalizations l) => l.liveReconnecting,
     );
     _timer = Timer(ref.read(liveRetryDelayProvider), _open);
+  }
+
+  /// A VPN on the phone keeps the app off the camera's Wi-Fi. Retrying, or rebuilding
+  /// the link, cannot help until the user changes the VPN; Try again checks.
+  void _onVpnBlocked() {
+    if (_disposed) return;
+    _fail((AppLocalizations l) => l.vpnBlockedShort);
   }
 
   void _fail(Msg message) {

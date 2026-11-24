@@ -254,7 +254,11 @@ class CameraWatchService : Service() {
             }
         } catch (e: Exception) {
             DiagLog.add("clock sync: failed: ${e.message}")
-            getString(R.string.watch_failed, e.message ?: e.javaClass.simpleName)
+            if (CameraLink.blockedByVpn(e)) {
+                getString(R.string.watch_failed_vpn)
+            } else {
+                getString(R.string.watch_failed, e.message ?: e.javaClass.simpleName)
+            }
         }
         main.post { if (lastState == CameraLink.STATE_CONNECTED) update(summary) }
     }

@@ -71,6 +71,10 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 _LinkCard(state: s),
                 const RecordingPausedBanner(margin: EdgeInsets.only(top: 12)),
+                if (s.vpnBlocked && s.connected) ...[
+                  const SizedBox(height: 12),
+                  _VpnCard(name: s.saved?.ssid ?? l.defaultCameraName),
+                ],
                 if (s.error != null) ...[
                   const SizedBox(height: 12),
                   _ErrorCard(message: s.error!(l)),
@@ -181,6 +185,62 @@ class _ErrorCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Text(message, style: TextStyle(color: scheme.onErrorContainer)),
+      ),
+    );
+  }
+}
+
+/// Joined, but a VPN on the phone keeps the app off the camera's Wi-Fi. The app keeps
+/// trying, so the card goes once the VPN lets it through.
+class _VpnCard extends ConsumerWidget {
+  const _VpnCard({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l = context.l10n;
+    final text = TextStyle(color: scheme.onErrorContainer);
+    return Card(
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.vpn_lock_outlined, color: scheme.onErrorContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l.vpnBlockedTitle,
+                    style: theme.textTheme.titleMedium?.merge(text),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(l.vpnBlockedBody(name), style: text),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    await ref.read(transportProvider).openVpnSettings();
+                  } catch (e) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(l.vpnSettingsFailed('$e'))),
+                    );
+                  }
+                },
+                child: Text(l.vpnSettings),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -334,6 +334,32 @@
       }
     }
   },
+  "vpnBlockedTitle": "A VPN is blocking the camera",
+  "vpnBlockedBody": "The phone has joined {name}, but a VPN on this phone keeps nCAM on the VPN, so nothing reaches the camera. In the VPN app, exclude nCAM (look for split tunnelling, bypass or excluded apps), or turn the VPN off. If Android's \"Block connections without VPN\" is on for it, turn that off too. nCAM carries on by itself once it gets through.",
+  "@vpnBlockedBody": {
+    "description": "Home page card. {name} is the camera's Wi-Fi name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vpnBlockedShort": "A VPN on this phone is blocking the camera. Exclude nCAM from the VPN, or turn the VPN off.",
+  "@vpnBlockedShort": {
+    "description": "Live view message when a VPN blocks the camera."
+  },
+  "vpnSettings": "VPN settings",
+  "@vpnSettings": {
+    "description": "Button that opens Android's VPN settings."
+  },
+  "vpnSettingsFailed": "Could not open the VPN settings: {detail}",
+  "@vpnSettingsFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "wifiRefused": "The camera didn't accept the new Wi-Fi settings: {detail}",
   "@wifiRefused": {
     "placeholders": {

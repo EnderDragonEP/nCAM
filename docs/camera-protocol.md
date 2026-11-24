@@ -48,6 +48,7 @@ Measured with `tools/camtest.py` from the phone, **while the camera was recordin
 | Clip rollover | 2016 resets every 10 minutes (loop length 2003 = 3). |
 | Recording + download + live view | All three at once work (11-19): the camera keeps recording, files download, and live view plays, though the live picture stutters a little while a download runs (they share the ~1.3 MB/s link). |
 | Pictures (11-23) | Kept in `/Novatek/Photo/`, which did not exist before the first picture. Named like clips: `2026_1123_121453_001A.JPG` (front) and `…_002B.JPG` (rear), about 300 KB each, with their own sequence numbers. 3015 lists them (with recording stopped); the thumbnail command 4001 returned an 8 KB JPEG for each. When 3015 is refused the app reads `/Novatek/Photo/` as well as `/Novatek/Movie/`. |
+| VPN on the phone (11-24) | With a VPN that apps may not bypass, the camera's Wi-Fi joins but every request fails with `Binding socket to network … failed: EPERM`: Android keeps the app on the VPN. Excluding nCAM from the VPN (or turning the VPN off) fixes it. Not something the app can get around. |
 
 Not yet run: T9 (idle timeout), thumbnails with recording stopped, and whether stopping recording alone (`2001 par=0`, without playback mode) gives the same speed-up.
 

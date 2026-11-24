@@ -45,9 +45,9 @@ class FakeCameraTransport implements CameraTransport {
     return true;
   }
 
-  /// Ends the current stream the way a dropped connection does.
-  void breakLive(String message) =>
-      _live?.addError(TransportException('stream_ended', message));
+  /// Ends the current stream the way a dropped connection does, or with [code].
+  void breakLive(String message, {String code = 'stream_ended'}) =>
+      _live?.addError(TransportException(code, message));
 
   @override
   Stream<Uint8List> liveFrames(String url) {
@@ -73,6 +73,16 @@ class FakeCameraTransport implements CameraTransport {
 
   @override
   Future<int?> signalStrength() async => signal;
+
+  /// When true, every request fails the way it does when a VPN on the phone will not
+  /// let the app use the camera's Wi-Fi, while the link still looks connected.
+  bool vpnBlocks = false;
+
+  /// How many times the app opened Android's VPN settings.
+  int vpnSettingsOpened = 0;
+
+  @override
+  Future<void> openVpnSettings() async => vpnSettingsOpened++;
 
   @override
   Future<String> diagnosticLog() async => requests.join('\n');
@@ -225,6 +235,14 @@ class FakeCameraTransport implements CameraTransport {
     if (failRequests) {
       // A link Android still calls connected, but nothing gets through.
       throw const TransportException('io', 'SocketTimeoutException');
+    }
+    if (vpnBlocks) {
+      // Word for word what the phone reported (2026-11-24).
+      throw const TransportException(
+        TransportException.vpnBlocked,
+        'SocketException: Binding socket to network 288 failed: EPERM '
+        '(Operation not permitted)',
+      );
     }
     requests.add(url);
     final q = Uri.parse(url).queryParameters;

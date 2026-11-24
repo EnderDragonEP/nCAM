@@ -200,7 +200,9 @@ class DownloadService : Service() {
                 // Any progress means the link works; start counting failures afresh.
                 if (partial.length() > before) failures = 0
                 failures++
-                job.error = e.message ?: e.javaClass.simpleName
+                job.error =
+                    if (CameraLink.blockedByVpn(e)) "a VPN on this phone is blocking the camera"
+                    else e.message ?: e.javaClass.simpleName
                 job.bytesPerSecond = 0
                 if (failures > RETRY_DELAYS_MS.size) {
                     // The partial file is kept, so a manual retry resumes from here.

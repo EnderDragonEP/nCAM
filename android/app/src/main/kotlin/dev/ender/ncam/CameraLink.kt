@@ -19,6 +19,7 @@ import android.os.SystemClock
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.Socket
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -173,6 +174,14 @@ object CameraLink {
                 network = n
                 setState(STATE_CONNECTED)
                 report(null)
+                Thread {
+                    if (vpnBlocks(n)) {
+                        DiagLog.add(
+                            "link: a VPN on this phone keeps the app off the camera's " +
+                                "Wi-Fi (EPERM); exclude nCAM from the VPN or turn it off"
+                        )
+                    }
+                }.start()
             }
 
             override fun onLosing(n: Network, maxMsToLive: Int) {
@@ -456,6 +465,29 @@ object CameraLink {
         }
         callback = null
         network = null
+    }
+
+    /**
+     * True when [e] says Android will not let this app use the camera's Wi-Fi. A VPN that
+     * apps may not bypass keeps every app it covers on the VPN: binding a socket to any
+     * other network fails with EPERM, although the Wi-Fi link itself is up (seen on the
+     * phone 2026-11-24). Excluding the app from the VPN, or turning the VPN off, fixes it.
+     */
+    fun blockedByVpn(e: Throwable?): Boolean {
+        var t = e
+        while (t != null) {
+            if (t.message?.contains("EPERM") == true) return true
+            t = t.cause
+        }
+        return false
+    }
+
+    /** Whether a VPN stops this app from using [n]. Cheap: nothing is sent. Blocking. */
+    fun vpnBlocks(n: Network): Boolean = try {
+        Socket().use { n.bindSocket(it) }
+        false
+    } catch (e: Exception) {
+        blockedByVpn(e)
     }
 
     class HttpReply(val status: Int, val headers: Map<String, String>, val body: ByteArray)
