@@ -73,7 +73,7 @@ class HomeScreen extends ConsumerWidget {
                 const RecordingPausedBanner(margin: EdgeInsets.only(top: 12)),
                 if (s.vpnBlocked && s.connected) ...[
                   const SizedBox(height: 12),
-                  _VpnCard(name: s.saved?.ssid ?? l.defaultCameraName),
+                  const _VpnCard(),
                 ],
                 if (s.error != null) ...[
                   const SizedBox(height: 12),
@@ -210,8 +210,7 @@ class _ErrorCard extends StatelessWidget {
 /// Joined, but a VPN on the phone keeps the app off the camera's Wi-Fi. The app keeps
 /// trying, so the card goes once the VPN lets it through.
 class _VpnCard extends ConsumerWidget {
-  const _VpnCard({required this.name});
-  final String name;
+  const _VpnCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -239,7 +238,7 @@ class _VpnCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text(l.vpnBlockedBody(name), style: text),
+            Text(l.vpnBlockedBody, style: text),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(

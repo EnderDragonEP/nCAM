@@ -667,19 +667,19 @@ abstract class AppLocalizations {
   /// No description provided for @vpnBlockedTitle.
   ///
   /// In en, this message translates to:
-  /// **'A VPN is blocking the camera'**
+  /// **'VPN is blocking the camera'**
   String get vpnBlockedTitle;
 
-  /// Home page card. {name} is the camera's Wi-Fi name.
+  /// Home page card under vpnBlockedTitle, above the VPN settings button.
   ///
   /// In en, this message translates to:
-  /// **'The phone has joined {name}, but a VPN on this phone keeps nCAM on the VPN, so nothing reaches the camera. In the VPN app, exclude nCAM (look for split tunnelling, bypass or excluded apps), or turn the VPN off. If Android\'s \"Block connections without VPN\" is on for it, turn that off too. nCAM carries on by itself once it gets through.'**
-  String vpnBlockedBody(String name);
+  /// **'Exclude nCAM in your VPN app (split tunnelling), or turn the VPN off.'**
+  String get vpnBlockedBody;
 
   /// Live view message when a VPN blocks the camera.
   ///
   /// In en, this message translates to:
-  /// **'A VPN on this phone is blocking the camera. Exclude nCAM from the VPN, or turn the VPN off.'**
+  /// **'A VPN is blocking the camera: exclude nCAM, or turn the VPN off.'**
   String get vpnBlockedShort;
 
   /// Button that opens Android's VPN settings.
@@ -691,7 +691,7 @@ abstract class AppLocalizations {
   /// No description provided for @vpnSettingsFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not open the VPN settings: {detail}'**
+  /// **'Could not open VPN settings: {detail}'**
   String vpnSettingsFailed(String detail);
 
   /// No description provided for @wifiRefused.
@@ -1267,19 +1267,19 @@ abstract class AppLocalizations {
   /// No description provided for @pictureNotSaved.
   ///
   /// In en, this message translates to:
-  /// **'This picture isn\'t on the phone, and the camera isn\'t connected to show it from.'**
+  /// **'Not on the phone, and the camera isn\'t connected.'**
   String get pictureNotSaved;
 
   /// No description provided for @pictureNotOnCamera.
   ///
   /// In en, this message translates to:
-  /// **'The camera no longer has this picture.'**
+  /// **'No longer on the camera.'**
   String get pictureNotOnCamera;
 
   /// No description provided for @pictureShowFailed.
   ///
   /// In en, this message translates to:
-  /// **'This picture could not be shown: {detail}'**
+  /// **'Could not show the picture: {detail}'**
   String pictureShowFailed(String detail);
 
   /// No description provided for @playbackSpeed.

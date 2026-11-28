@@ -378,23 +378,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get vpnBlockedTitle => 'A VPN is blocking the camera';
+  String get vpnBlockedTitle => 'VPN is blocking the camera';
 
   @override
-  String vpnBlockedBody(String name) {
-    return 'The phone has joined $name, but a VPN on this phone keeps nCAM on the VPN, so nothing reaches the camera. In the VPN app, exclude nCAM (look for split tunnelling, bypass or excluded apps), or turn the VPN off. If Android\'s \"Block connections without VPN\" is on for it, turn that off too. nCAM carries on by itself once it gets through.';
-  }
+  String get vpnBlockedBody =>
+      'Exclude nCAM in your VPN app (split tunnelling), or turn the VPN off.';
 
   @override
   String get vpnBlockedShort =>
-      'A VPN on this phone is blocking the camera. Exclude nCAM from the VPN, or turn the VPN off.';
+      'A VPN is blocking the camera: exclude nCAM, or turn the VPN off.';
 
   @override
   String get vpnSettings => 'VPN settings';
 
   @override
   String vpnSettingsFailed(String detail) {
-    return 'Could not open the VPN settings: $detail';
+    return 'Could not open VPN settings: $detail';
   }
 
   @override
@@ -788,14 +787,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pictureNotSaved =>
-      'This picture isn\'t on the phone, and the camera isn\'t connected to show it from.';
+      'Not on the phone, and the camera isn\'t connected.';
 
   @override
-  String get pictureNotOnCamera => 'The camera no longer has this picture.';
+  String get pictureNotOnCamera => 'No longer on the camera.';
 
   @override
   String pictureShowFailed(String detail) {
-    return 'This picture could not be shown: $detail';
+    return 'Could not show the picture: $detail';
   }
 
   @override

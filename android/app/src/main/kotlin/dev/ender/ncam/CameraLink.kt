@@ -176,10 +176,7 @@ object CameraLink {
                 report(null)
                 Thread {
                     if (vpnBlocks(n)) {
-                        DiagLog.add(
-                            "link: a VPN on this phone keeps the app off the camera's " +
-                                "Wi-Fi (EPERM); exclude nCAM from the VPN or turn it off"
-                        )
+                        DiagLog.add("link: blocked by a VPN (EPERM)")
                     }
                 }.start()
             }

@@ -71,7 +71,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Connected to NoodleCam'), findsOneWidget);
-    expect(find.text('A VPN is blocking the camera'), findsOneWidget);
+    expect(find.text('VPN is blocking the camera'), findsOneWidget);
     expect(find.textContaining('EPERM'), findsNothing);
     await tester.tap(find.text('VPN settings'));
     await tester.pump();
@@ -81,7 +81,7 @@ void main() {
     fake.vpnBlocks = false;
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    expect(find.text('A VPN is blocking the camera'), findsNothing);
+    expect(find.text('VPN is blocking the camera'), findsNothing);
     expect(find.text('DVR52AFHW3_YL_V3.19_TS'), findsOneWidget);
   });
 }

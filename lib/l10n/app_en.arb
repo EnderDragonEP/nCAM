@@ -338,17 +338,12 @@
       }
     }
   },
-  "vpnBlockedTitle": "A VPN is blocking the camera",
-  "vpnBlockedBody": "The phone has joined {name}, but a VPN on this phone keeps nCAM on the VPN, so nothing reaches the camera. In the VPN app, exclude nCAM (look for split tunnelling, bypass or excluded apps), or turn the VPN off. If Android's \"Block connections without VPN\" is on for it, turn that off too. nCAM carries on by itself once it gets through.",
+  "vpnBlockedTitle": "VPN is blocking the camera",
+  "vpnBlockedBody": "Exclude nCAM in your VPN app (split tunnelling), or turn the VPN off.",
   "@vpnBlockedBody": {
-    "description": "Home page card. {name} is the camera's Wi-Fi name.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
+    "description": "Home page card under vpnBlockedTitle, above the VPN settings button."
   },
-  "vpnBlockedShort": "A VPN on this phone is blocking the camera. Exclude nCAM from the VPN, or turn the VPN off.",
+  "vpnBlockedShort": "A VPN is blocking the camera: exclude nCAM, or turn the VPN off.",
   "@vpnBlockedShort": {
     "description": "Live view message when a VPN blocks the camera."
   },
@@ -356,7 +351,7 @@
   "@vpnSettings": {
     "description": "Button that opens Android's VPN settings."
   },
-  "vpnSettingsFailed": "Could not open the VPN settings: {detail}",
+  "vpnSettingsFailed": "Could not open VPN settings: {detail}",
   "@vpnSettingsFailed": {
     "placeholders": {
       "detail": {
@@ -743,9 +738,9 @@
   "@showPicture": {
     "description": "Tooltip of the button that opens a picture the camera took."
   },
-  "pictureNotSaved": "This picture isn't on the phone, and the camera isn't connected to show it from.",
-  "pictureNotOnCamera": "The camera no longer has this picture.",
-  "pictureShowFailed": "This picture could not be shown: {detail}",
+  "pictureNotSaved": "Not on the phone, and the camera isn't connected.",
+  "pictureNotOnCamera": "No longer on the camera.",
+  "pictureShowFailed": "Could not show the picture: {detail}",
   "@pictureShowFailed": {
     "placeholders": {
       "detail": {

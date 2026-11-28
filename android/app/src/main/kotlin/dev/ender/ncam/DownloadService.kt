@@ -201,7 +201,7 @@ class DownloadService : Service() {
                 if (partial.length() > before) failures = 0
                 failures++
                 job.error =
-                    if (CameraLink.blockedByVpn(e)) "a VPN on this phone is blocking the camera"
+                    if (CameraLink.blockedByVpn(e)) "VPN is blocking the camera"
                     else e.message ?: e.javaClass.simpleName
                 job.bytesPerSecond = 0
                 if (failures > RETRY_DELAYS_MS.size) {
