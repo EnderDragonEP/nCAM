@@ -198,6 +198,59 @@ void main() {
     expect(fake.recordingSeconds, greaterThan(0));
   });
 
+  test('a list read from the folder pages includes the pictures', () async {
+    // Pictures are in a folder of their own (seen on the camera 2026-11-23).
+    final fake = FakeCameraTransport()..refuseListWhileRecording = true;
+    fake.files.addAll([
+      FakeFile(
+        '2026_1111_195000_001A.JPG',
+        289201,
+        DateTime(2026, 11, 11, 19, 50, 1),
+      ),
+      FakeFile(
+        '2026_1111_195000_002B.JPG',
+        320370,
+        DateTime(2026, 11, 11, 19, 50, 1),
+      ),
+    ]);
+    final c = makeContainer(fake);
+    await settle(c);
+    await c.read(sessionProvider.notifier).connect('NoodleCam', 'secret');
+    final s = await settle(c);
+
+    expect(s.files, hasLength(8));
+    expect(s.files!.where((f) => f.isPhoto).map((f) => f.path), [
+      '/Novatek/Photo/2026_1111_195000_001A.JPG',
+      '/Novatek/Photo/2026_1111_195000_002B.JPG',
+    ]);
+    // Only the clips are still being written.
+    expect(s.writing.where((p) => p.contains('/Photo/')), isEmpty);
+  });
+
+  test(
+    'a VPN in the way is told apart, and clears once it lets the app through',
+    () async {
+      // Seen 2026-11-24: joined, but every request failed with EPERM.
+      final fake = FakeCameraTransport()..vpnBlocks = true;
+      final c = makeContainer(fake);
+      await settle(c);
+      await c.read(sessionProvider.notifier).connect('NoodleCam', 'secret');
+      var s = await settle(c);
+
+      expect(s.link, LinkState.connected);
+      expect(s.vpnBlocked, isTrue);
+      expect(s.error, isNull);
+      expect(s.status, isNull);
+
+      // nCAM excluded from the VPN: the next try gets through.
+      fake.vpnBlocks = false;
+      await c.read(sessionProvider.notifier).refresh();
+      s = await settle(c);
+      expect(s.vpnBlocked, isFalse);
+      expect(s.status!.firmware, 'DVR52AFHW3_YL_V3.19_TS');
+    },
+  );
+
   test(
     'with no list and no page, recording can be paused to read it',
     () async {

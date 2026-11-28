@@ -172,6 +172,12 @@ abstract class AppLocalizations {
   /// **'Both'**
   String get both;
 
+  /// Live view button: the front picture with the rear one small in its top-left corner.
+  ///
+  /// In en, this message translates to:
+  /// **'Inset'**
+  String get inset;
+
   /// No description provided for @play.
   ///
   /// In en, this message translates to:
@@ -448,6 +454,12 @@ abstract class AppLocalizations {
   /// **'Disconnect'**
   String get disconnect;
 
+  /// Home page, while the background clock sync waits for the camera: join it now.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get reconnect;
+
   /// No description provided for @scanNone.
   ///
   /// In en, this message translates to:
@@ -651,6 +663,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Camera error: {detail}'**
   String cameraError(String detail);
+
+  /// No description provided for @vpnBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN is blocking the camera'**
+  String get vpnBlockedTitle;
+
+  /// Home page card under vpnBlockedTitle, above the VPN settings button.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude nCAM in your VPN app (split tunnelling), or turn the VPN off.'**
+  String get vpnBlockedBody;
+
+  /// Live view message when a VPN blocks the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'A VPN is blocking the camera: exclude nCAM, or turn the VPN off.'**
+  String get vpnBlockedShort;
+
+  /// Button that opens Android's VPN settings.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN settings'**
+  String get vpnSettings;
+
+  /// No description provided for @vpnSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open VPN settings: {detail}'**
+  String vpnSettingsFailed(String detail);
 
   /// No description provided for @wifiRefused.
   ///
@@ -1216,6 +1258,30 @@ abstract class AppLocalizations {
   /// **'This clip could not be played: {detail}'**
   String clipPlayFailed(String detail);
 
+  /// Tooltip of the button that opens a picture the camera took.
+  ///
+  /// In en, this message translates to:
+  /// **'View picture'**
+  String get showPicture;
+
+  /// No description provided for @pictureNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the phone, and the camera isn\'t connected.'**
+  String get pictureNotSaved;
+
+  /// No description provided for @pictureNotOnCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer on the camera.'**
+  String get pictureNotOnCamera;
+
+  /// No description provided for @pictureShowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not show the picture: {detail}'**
+  String pictureShowFailed(String detail);
+
   /// No description provided for @playbackSpeed.
   ///
   /// In en, this message translates to:
@@ -1588,6 +1654,36 @@ abstract class AppLocalizations {
   /// **'Set the camera clock to the phone\'s.'**
   String get syncOnConnectHint;
 
+  /// No description provided for @syncMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync margin'**
+  String get syncMargin;
+
+  /// Under Settings → Background: it applies to the background clock sync only.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip the sync when the clock is this close.'**
+  String get syncMarginHint;
+
+  /// Sync margin choice: set the camera clock every time, however close it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Always sync'**
+  String get syncMarginAlways;
+
+  /// A sync margin, e.g. "±5 s".
+  ///
+  /// In en, this message translates to:
+  /// **'±{span}'**
+  String syncMarginValue(String span);
+
+  /// In the sync margin dialog: the camera's clock can only be read while it records; otherwise it is always set.
+  ///
+  /// In en, this message translates to:
+  /// **'Only checked while the camera records.'**
+  String get syncMarginExplain;
+
   /// No description provided for @autoPip.
   ///
   /// In en, this message translates to:
@@ -1623,6 +1719,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect to the camera first.'**
   String get watchNeedsCamera;
+
+  /// No description provided for @watchSwitchOnHome.
+  ///
+  /// In en, this message translates to:
+  /// **'The switch is on the home page.'**
+  String get watchSwitchOnHome;
 
   /// No description provided for @watchNewClip.
   ///

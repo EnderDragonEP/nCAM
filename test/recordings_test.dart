@@ -11,8 +11,10 @@ import 'package:ncam/downloads/fake_downloader.dart';
 import 'package:ncam/state/credentials.dart';
 import 'package:ncam/state/downloads.dart';
 import 'package:ncam/state/session.dart';
+import 'package:ncam/ui/picture_screen.dart';
 import 'package:ncam/ui/player_screen.dart';
 import 'package:ncam/ui/recordings_screen.dart';
+import 'package:ncam/ui/zoomable_view.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'fake_video_player.dart';
@@ -80,6 +82,45 @@ void main() {
         expect(r.single.rear, isNotNull);
       },
     );
+
+    test('pairs front and rear pictures like clips', () {
+      // Names as the camera gave them (2026-11-23).
+      final r = groupRecordings([
+        CameraFile(
+          name: '2026_1123_121453_001A.JPG',
+          path: '/Novatek/Photo/2026_1123_121453_001A.JPG',
+          size: 289201,
+          writeTime: DateTime(2026, 11, 23, 12, 14, 54),
+        ),
+        CameraFile(
+          name: '2026_1123_121453_002B.JPG',
+          path: '/Novatek/Photo/2026_1123_121453_002B.JPG',
+          size: 320370,
+          writeTime: DateTime(2026, 11, 23, 12, 14, 54),
+        ),
+      ]);
+      expect(r, hasLength(1));
+      expect(r.single.front!.name, '2026_1123_121453_001A.JPG');
+      expect(r.single.rear!.name, '2026_1123_121453_002B.JPG');
+      expect(r.single.isPhoto, isTrue);
+      expect(r.single.length, isNull);
+    });
+
+    test('a picture never pairs with a clip', () {
+      final r = groupRecordings([
+        file(
+          '2026_1123_121453_001A.JPG',
+          1,
+          DateTime(2026, 11, 23, 12, 14, 54),
+        ),
+        file('2026_1123_121453_002B.TS', 1, DateTime(2026, 11, 23, 12, 24, 53)),
+      ]);
+      expect(r, hasLength(2));
+      final picture = r.singleWhere((x) => x.isPhoto);
+      expect(picture.front, isNotNull);
+      expect(picture.rear, isNull);
+      expect(r.singleWhere((x) => !x.isPhoto).rear, isNotNull);
+    });
 
     test('a clip without its partner stands alone', () {
       final r = groupRecordings([
@@ -196,11 +237,13 @@ void main() {
       WidgetTester tester, {
       bool refuseWhileRecording = false,
       bool folderPage = true,
+      List<FakeFile> extraFiles = const [],
     }) async {
       camera = FakeCameraTransport()
         ..cameraClock = (() => DateTime(2026, 11, 11, 19, 57, 54))
         ..refuseListWhileRecording = refuseWhileRecording
         ..folderPageAvailable = folderPage;
+      camera.files.addAll(extraFiles);
       downloader = FakeDownloader();
       await tester.pumpWidget(
         ProviderScope(
@@ -281,6 +324,43 @@ void main() {
       expect(find.byTooltip('Playing from the camera'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+    });
+
+    testWidgets('a picture on the camera is shown without saving it', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        extraFiles: [
+          FakeFile(
+            '2026_1111_195000_001A.JPG',
+            289201,
+            DateTime(2026, 11, 11, 19, 50, 1),
+          ),
+          FakeFile(
+            '2026_1111_195000_002B.JPG',
+            320370,
+            DateTime(2026, 11, 11, 19, 50, 1),
+          ),
+        ],
+      );
+      // Clips are played, pictures are viewed.
+      expect(find.byTooltip('Play'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('View picture'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PictureScreen), findsOneWidget);
+      expect(find.byType(ZoomableView), findsOneWidget);
+      expect(
+        camera.requests,
+        contains(
+          'http://192.168.1.254/Novatek/Photo/2026_1111_195000_001A.JPG',
+        ),
+      );
+      // Both pictures at once.
+      await tester.tap(find.text('Both'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ZoomableView), findsNWidgets(2));
     });
 
     testWidgets('search narrows the list by name or by date and time', (

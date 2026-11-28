@@ -36,6 +36,7 @@ class WatchBridge(private val activity: Activity, messenger: BinaryMessenger) :
                         ssid,
                         call.argument<String>("password").orEmpty(),
                         call.argument<Boolean>("newClip") ?: true,
+                        call.argument<Int>("marginSeconds") ?: 5,
                     )
                     result.success(null)
                 } catch (e: Exception) {

@@ -19,9 +19,19 @@ class HttpReply {
 class TransportException implements Exception {
   const TransportException(this.code, this.message);
 
-  /// `connect_failed`, `io`, `permission_denied`, ...
+  /// `connect_failed`, `io`, `permission_denied`, `vpn_blocked` (see
+  /// [TransportException.vpnBlocked]), ...
   final String code;
   final String message;
+
+  /// The code for a VPN on the phone that will not let the app use the camera's Wi-Fi.
+  /// The link is up, but every request fails at once (Android says EPERM) until the app
+  /// is excluded from the VPN or the VPN is turned off.
+  static const vpnBlocked = 'vpn_blocked';
+
+  /// Whether [e] is a request a VPN stopped.
+  static bool isVpnBlocked(Object? e) =>
+      e is TransportException && e.code == vpnBlocked;
 
   @override
   String toString() => 'TransportException($code): $message';
@@ -87,4 +97,7 @@ abstract class CameraTransport {
   /// The camera link's Wi-Fi signal in dBm (around -40 is strong, below -75 weak), or
   /// null when it is not known.
   Future<int?> signalStrength();
+
+  /// Opens Android's VPN settings, from where a VPN's own settings can be reached.
+  Future<void> openVpnSettings();
 }

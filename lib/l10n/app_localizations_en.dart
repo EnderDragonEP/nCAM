@@ -49,6 +49,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get both => 'Both';
 
   @override
+  String get inset => 'Inset';
+
+  @override
   String get play => 'Play';
 
   @override
@@ -224,6 +227,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disconnect => 'Disconnect';
 
   @override
+  String get reconnect => 'Reconnect';
+
+  @override
   String get scanNone => 'No networks found. Turn Wi-Fi on, or type the name.';
 
   @override
@@ -369,6 +375,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String cameraError(String detail) {
     return 'Camera error: $detail';
+  }
+
+  @override
+  String get vpnBlockedTitle => 'VPN is blocking the camera';
+
+  @override
+  String get vpnBlockedBody =>
+      'Exclude nCAM in your VPN app (split tunnelling), or turn the VPN off.';
+
+  @override
+  String get vpnBlockedShort =>
+      'A VPN is blocking the camera: exclude nCAM, or turn the VPN off.';
+
+  @override
+  String get vpnSettings => 'VPN settings';
+
+  @override
+  String vpnSettingsFailed(String detail) {
+    return 'Could not open VPN settings: $detail';
   }
 
   @override
@@ -758,6 +783,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get showPicture => 'View picture';
+
+  @override
+  String get pictureNotSaved =>
+      'Not on the phone, and the camera isn\'t connected.';
+
+  @override
+  String get pictureNotOnCamera => 'No longer on the camera.';
+
+  @override
+  String pictureShowFailed(String detail) {
+    return 'Could not show the picture: $detail';
+  }
+
+  @override
   String get playbackSpeed => 'Playback speed';
 
   @override
@@ -969,6 +1009,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncOnConnectHint => 'Set the camera clock to the phone\'s.';
 
   @override
+  String get syncMargin => 'Sync margin';
+
+  @override
+  String get syncMarginHint => 'Skip the sync when the clock is this close.';
+
+  @override
+  String get syncMarginAlways => 'Always sync';
+
+  @override
+  String syncMarginValue(String span) {
+    return '±$span';
+  }
+
+  @override
+  String get syncMarginExplain => 'Only checked while the camera records.';
+
+  @override
   String get autoPip => 'Auto picture-in-picture';
 
   @override
@@ -985,6 +1042,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchNeedsCamera => 'Connect to the camera first.';
+
+  @override
+  String get watchSwitchOnHome => 'The switch is on the home page.';
 
   @override
   String get watchNewClip => 'New clip after sync';

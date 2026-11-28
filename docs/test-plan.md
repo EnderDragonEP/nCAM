@@ -51,6 +51,9 @@ Tests to run on the real phone (Galaxy S24 Ultra, Android 17) and the real camer
 | B4 | Connected: receive a message in a chat app. | Arrives normally. | |
 | B5 | Connected: in a browser, open `http://192.168.1.254`. | Does **not** load. Only nCAM can reach the camera, which is the intended design. | |
 | B6 | Disconnect in nCAM. Check the status bar and Android's Wi-Fi settings. | The phone is no longer on NoodleCam. | |
+| B7 | Turn the VPN on (nCAM not excluded from it) and connect. | Home page: "VPN is blocking the camera" with what to do, not an EPERM error. **VPN settings** opens Android's VPN list. Live view says the same instead of retrying. | |
+| B8 | With B7's card showing, exclude nCAM in the VPN app (split tunnelling / excluded apps), or turn the VPN off. Do not touch nCAM. | Within about 5 s the card goes and the camera's status appears. Write down the VPN app's name and what its setting is called. | |
+| B9 | B7 with the background clock sync on and the app closed. | The clock-sync notification says a VPN is blocking the camera. | |
 
 ## C. Clock sync (goal 4: correct timestamps)
 
@@ -115,6 +118,7 @@ Tests to run on the real phone (Galaxy S24 Ultra, Android 17) and the real camer
 | F7 | Leave Live view open for 15 minutes. | Picture keeps moving, the phone's screen stays on, the app does not slow down or heat the phone unusually. | |
 | F8 | With Live view open, power the camera off, then on. | "Reconnecting…", then either the picture returns or a "Try again" button that works once the camera is back. | |
 | F9 | Open Live view during a **fast** download (recording paused). | Either a picture or a clear message. Write down which. | |
+| F10 | Tap **Inset**. | The front picture fills the view with the rear one small in its top-left corner, as on the camera's own screen. The "Live view limited" note, if any, moves to the top right. If Inset shows something else (or nothing changes), write down what: the camera's number for that view may not be 3. | |
 
 ## G. Thumbnails and deleting from the camera
 
@@ -169,6 +173,9 @@ Results here were reported as working in general; the individual checks were not
 | H26 | Player (one clip, then Both) and live view: tap the fit button next to the picture-in-picture button a few times; then zoom in by hand and tap it again. | It switches between "Best fit" (the whole picture) and "Zoomed to fill" (no black bars, edges cut off), with a short label each time. Zoomed in by hand, the first tap goes back to Best fit. With Both, both clips follow. | |
 | H27 | Play in portrait, then turn to landscape (one clip and Both); also pause in landscape. | The bars fade after about 3 s, playing or paused, since they lie over the clips; a tap brings them back. | |
 | H28 | Both, portrait and landscape: zoom into the front clip, then the rear one. | The bars fade as soon as you pinch. Each zoomed clip spreads under the bars and off the screen's edges, but never over the other clip. | |
+| H29 | First start after updating: open Samsung Gallery, and a file manager on `Download/nCAM`. | The two pictures from 23 Nov are now in `Pictures/nCAM` (Gallery shows them) and no longer in `Download/nCAM`. | |
+| H30 | Saved → tap the picture item, then its Front and Rear chips. | A picture viewer opens on the one tapped (not "This clip isn't on the phone"). Front / Rear / Both switch between them; pinching and the fit button zoom as in the player. The thumbnail shows the picture. | |
+| H31 | Take a picture with the camera, then in Recordings (recording or not): find it, tap 🖼, then download it. | It is listed with a picture icon and no length; the viewer shows it straight from the camera. Downloaded, it lands in `Pictures/nCAM`. | |
 
 ## I. Settings (new)
 
@@ -242,7 +249,7 @@ The camera forgets the time whenever it loses power, and names its clips with th
 
 | ID | Do | Expect | Result |
 |---|---|---|---|
-| N1 | Settings → "Background clock sync" on. Close nCAM (swipe it away). | A quiet "Camera clock sync" notification stays, folded at the bottom of the shade, no icon in the status bar. | |
+| N1 | Home page → "Background clock sync" on. Close nCAM (swipe it away). | A quiet "Camera clock sync" notification stays, folded at the bottom of the shade, no icon in the status bar. | |
 | N2 | Start the car with the phone in your pocket, screen off. After two minutes, open Recordings. | Within about a minute of the camera starting, the notification says "Clock set at hh:mm · new clip started". The clip list shows a clip of a few seconds with a wrong date, then clips with today's date and time. | |
 | N3 | Same as N2 with "New clip after sync" off. | "Clock set at hh:mm". The first clip of the drive keeps its wrong date; the next one (after up to 10 minutes) is right. | |
 | N4 | Stop at a petrol station for 5 minutes (camera off), drive on. | The clock is set again shortly after the camera restarts. | |
@@ -250,7 +257,12 @@ The camera forgets the time whenever it loses power, and names its clips with th
 | N6 | Settings → "No battery limits" → allow. | The line ends in "(Allowed)". | |
 | N7 | Settings → "Hide notification" → switch the notification off. Repeat N2. | No notification; the clock is still set. | |
 | N8 | Restart the phone, then repeat N2 without opening nCAM. | The clock sync starts again by itself after the restart. | |
-| N9 | With the clock sync on and the camera off: open nCAM. Then, with the camera on and joined, tap Disconnect; switch the camera off for two minutes and on again. | The home page says "Waiting for NoodleCam" with no Cancel button. After Disconnect the notification says "Syncs when NoodleCam next starts"; nCAM stays off the camera until it restarts, then joins it and sets the clock. | |
+| N9 | With the clock sync on and the camera off: open nCAM. Then, with the camera on and joined, tap Disconnect; switch the camera off for two minutes and on again. | The home page says "Waiting for NoodleCam" with a Reconnect button and no Cancel. After Disconnect the notification says "Syncs when NoodleCam next starts"; nCAM stays off the camera until it restarts, then joins it and sets the clock. | |
+| N10 | Clock sync on, camera recording with the right time (connect once first), then swipe nCAM away (while it is open, its own sync on connect sets the clock). Turn the phone's Wi-Fi off and on, or walk out of range and back. | When nCAM rejoins, the notification says "Clock right at hh:mm (±5 s)" and no short clip appears in Recordings: the clock and the clip were left alone. | |
+| N11 | Settings → Background → "Sync margin" → "Always sync". Repeat N10, then set it back to ±5 s. | "Clock set at hh:mm": with Always sync the clock is set every time. | |
+| N12 | With the camera's clock right, connect from the app (Disconnect, then Connect). | The time card says "Clock synced at …": connecting from the app always sets the clock, whatever the margin. So does "Sync time". | |
+| N13 | Clock sync on: tap Disconnect, wait for "Waiting for NoodleCam", then tap Reconnect with the camera on. | "Joining NoodleCam…", then connected within seconds, without waiting for a Wi-Fi scan. | |
+| N14 | Turn the clock sync on from the home page while battery limits apply. | A "No battery limits" line shows under the switch; once allowed, it goes. Settings → Background has "New clip after sync", "Sync margin" (±5 s), the battery line and "Hide notification", and its "Background clock sync" line leads back to the home page. | |
 
 ## K. Acceptance: the four original problems
 

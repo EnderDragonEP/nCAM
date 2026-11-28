@@ -77,6 +77,7 @@ class SessionState {
     this.filesError,
     this.writing = const {},
     this.timeSync,
+    this.vpnBlocked = false,
   });
 
   /// False until saved credentials have been read.
@@ -102,6 +103,10 @@ class SessionState {
   final Set<String> writing;
   final TimeSync? timeSync;
 
+  /// Joined, but a VPN on the phone stops every request to the camera. Kept apart from
+  /// [error] so it stays on screen while the app keeps trying.
+  final bool vpnBlocked;
+
   bool get connected => link == LinkState.connected;
 
   static const _keep = Object();
@@ -117,6 +122,7 @@ class SessionState {
     Object? filesError = _keep,
     Set<String>? writing,
     Object? timeSync = _keep,
+    bool? vpnBlocked,
   }) => SessionState(
     loaded: loaded ?? this.loaded,
     saved: saved == _keep ? this.saved : saved as CameraCredentials?,
@@ -129,6 +135,7 @@ class SessionState {
     filesError: filesError == _keep ? this.filesError : filesError as Msg?,
     writing: writing ?? this.writing,
     timeSync: timeSync == _keep ? this.timeSync : timeSync as TimeSync?,
+    vpnBlocked: vpnBlocked ?? this.vpnBlocked,
   );
 }
 
@@ -189,9 +196,18 @@ class SessionController extends Notifier<SessionState> {
       final seconds = await _api.recordingSeconds();
       _pollFailures = 0;
       if (!ref.mounted || gen != _generation || state.busy) return;
-      state = state.copyWith(status: status.withRecordingSeconds(seconds));
-    } catch (_) {
+      state = state.copyWith(
+        status: status.withRecordingSeconds(seconds),
+        vpnBlocked: false,
+      );
+    } catch (e) {
       if (!ref.mounted || gen != _generation) return;
+      if (TransportException.isVpnBlocked(e)) {
+        // A VPN switched on: rebuilding the link would not help.
+        _pollFailures = 0;
+        state = state.copyWith(vpnBlocked: true);
+        return;
+      }
       _pollFailures++;
       if (_pollFailures >= 3) {
         _pollFailures = 0;
@@ -274,6 +290,7 @@ class SessionController extends Notifier<SessionState> {
         files: null,
         filesError: null,
         writing: const {},
+        vpnBlocked: false,
       );
     }
   }
@@ -299,19 +316,23 @@ class SessionController extends Notifier<SessionState> {
           status = await _api.status();
         } catch (e) {
           lastError = e;
+          // A VPN fails every attempt at once; waiting does not change that. The
+          // status poll tries again every few seconds.
+          if (TransportException.isVpnBlocked(e)) break;
           await Future<void>.delayed(delay);
           if (stale()) return;
         }
       }
       if (stale()) return;
       if (status == null) {
-        state = state.copyWith(
-          busy: false,
-          error: (AppLocalizations l) => l.cameraNoAnswer('$lastError'),
-        );
+        final error = lastError;
+        state = _failed(
+          error,
+          (AppLocalizations l) => l.cameraNoAnswer('$error'),
+        ).copyWith(busy: false);
         return;
       }
-      state = state.copyWith(status: status);
+      state = state.copyWith(status: status, vpnBlocked: false);
       final files = await _listFiles();
       if (stale()) return;
       state = state.copyWith(files: files);
@@ -327,13 +348,18 @@ class SessionController extends Notifier<SessionState> {
       }
     } catch (e) {
       if (stale()) return;
-      state = state.copyWith(
-        error: (AppLocalizations l) => l.cameraError('$e'),
-      );
+      state = _failed(e, (AppLocalizations l) => l.cameraError('$e'));
     } finally {
       if (!stale()) state = state.copyWith(busy: false);
     }
   }
+
+  /// [state] after a camera query failed with [e]: a VPN in the way gets its own card
+  /// (see [SessionState.vpnBlocked]), anything else shows [message].
+  SessionState _failed(Object? e, Msg message) =>
+      TransportException.isVpnBlocked(e)
+      ? state.copyWith(vpnBlocked: true)
+      : state.copyWith(error: message);
 
   /// Re-reads status and the file list.
   Future<void> refresh() async {
@@ -342,7 +368,7 @@ class SessionController extends Notifier<SessionState> {
     state = state.copyWith(busy: true, error: null);
     try {
       final status = await _api.status();
-      state = state.copyWith(status: status);
+      state = state.copyWith(status: status, vpnBlocked: false);
       final files = await _listFiles();
       if (!ref.mounted || gen != _generation) return;
       state = state.copyWith(files: files);
@@ -353,9 +379,7 @@ class SessionController extends Notifier<SessionState> {
       );
     } catch (e) {
       if (!ref.mounted || gen != _generation) return;
-      state = state.copyWith(
-        error: (AppLocalizations l) => l.cameraError('$e'),
-      );
+      state = _failed(e, (AppLocalizations l) => l.cameraError('$e'));
     } finally {
       if (ref.mounted && gen == _generation) {
         state = state.copyWith(busy: false);

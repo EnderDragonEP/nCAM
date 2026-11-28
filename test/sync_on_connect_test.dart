@@ -52,6 +52,19 @@ void main() {
     expect(clockCommands(fake), 2);
   });
 
+  test('connecting sets the clock however close it is', () async {
+    // The sync margin is for the background clock sync only.
+    SharedPreferences.setMockInitialValues({'sync_margin_seconds': 60});
+    final fake = FakeCameraTransport(); // keeps the phone's time
+    final c = makeContainer(fake);
+    await settle(c);
+    await c.read(sessionProvider.notifier).connect('NoodleCam', 'secret');
+    final s = await settle(c);
+    expect(s.timeSync!.ok, isTrue);
+    expect(s.timeSync!.cameraAheadBy, Duration.zero);
+    expect(clockCommands(fake), 2);
+  });
+
   test('off: the clock is left alone, files are still listed', () async {
     SharedPreferences.setMockInitialValues({'sync_on_connect': false});
     final fake = FakeCameraTransport();
