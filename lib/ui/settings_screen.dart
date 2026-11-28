@@ -11,6 +11,7 @@ import '../state/session.dart';
 import '../state/settings.dart';
 import '../state/sync_margin.dart';
 import '../state/sync_on_connect.dart';
+import 'app_shell.dart';
 import 'appearance_tiles.dart';
 import 'format.dart';
 
@@ -391,24 +392,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  /// The background clock sync. Needs a saved camera, not a connection.
+  /// The background clock sync's other choices. It is switched on and off on the home
+  /// page, beside the clock; this says so and leads there.
   List<Widget> _watchTiles(Widget Function(String) header) {
     final l = context.l10n;
     final watch = ref.watch(cameraWatchProvider);
     final controller = ref.read(cameraWatchProvider.notifier);
-    final saved = ref.watch(sessionProvider.select((s) => s.saved));
     final platform = ref.read(watchPlatformProvider);
     final unrestricted = ref.watch(batteryUnrestrictedProvider).value ?? false;
     return [
       header(l.sectionBackground),
-      SwitchListTile(
-        secondary: const Icon(Icons.more_time),
+      ListTile(
+        leading: const Icon(Icons.more_time),
         title: Text(l.watchTitle),
-        subtitle: Text(saved == null ? l.watchNeedsCamera : l.watchHint),
-        value: watch.enabled,
-        onChanged: saved == null && !watch.enabled
-            ? null
-            : controller.setEnabled,
+        subtitle: Text(l.watchSwitchOnHome),
+        trailing: Text(watch.enabled ? l.optionOn : l.optionOff),
+        onTap: () => ref.read(shellTabProvider.notifier).show(null),
       ),
       if (watch.enabled) ...[
         SwitchListTile(

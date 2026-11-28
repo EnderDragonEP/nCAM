@@ -949,6 +949,7 @@
   "watchTitle": "Background clock sync",
   "watchHint": "Sets the camera clock whenever it starts.",
   "watchNeedsCamera": "Connect to the camera first.",
+  "watchSwitchOnHome": "The switch is on the home page.",
   "watchNewClip": "New clip after sync",
   "watchNewClipHint": "Cuts the wrongly dated clip short (2 s gap).",
   "watchBattery": "No battery limits",

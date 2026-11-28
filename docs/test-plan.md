@@ -249,7 +249,7 @@ The camera forgets the time whenever it loses power, and names its clips with th
 
 | ID | Do | Expect | Result |
 |---|---|---|---|
-| N1 | Settings → "Background clock sync" on. Close nCAM (swipe it away). | A quiet "Camera clock sync" notification stays, folded at the bottom of the shade, no icon in the status bar. | |
+| N1 | Home page → "Background clock sync" on. Close nCAM (swipe it away). | A quiet "Camera clock sync" notification stays, folded at the bottom of the shade, no icon in the status bar. | |
 | N2 | Start the car with the phone in your pocket, screen off. After two minutes, open Recordings. | Within about a minute of the camera starting, the notification says "Clock set at hh:mm · new clip started". The clip list shows a clip of a few seconds with a wrong date, then clips with today's date and time. | |
 | N3 | Same as N2 with "New clip after sync" off. | "Clock set at hh:mm". The first clip of the drive keeps its wrong date; the next one (after up to 10 minutes) is right. | |
 | N4 | Stop at a petrol station for 5 minutes (camera off), drive on. | The clock is set again shortly after the camera restarts. | |
@@ -262,6 +262,7 @@ The camera forgets the time whenever it loses power, and names its clips with th
 | N11 | Settings → Background → "Sync margin" → "Always sync". Repeat N10, then set it back to ±5 s. | "Clock set at hh:mm": with Always sync the clock is set every time. | |
 | N12 | With the camera's clock right, connect from the app (Disconnect, then Connect). | The time card says "Clock synced at …": connecting from the app always sets the clock, whatever the margin. So does "Sync time". | |
 | N13 | Clock sync on: tap Disconnect, wait for "Waiting for NoodleCam", then tap Reconnect with the camera on. | "Joining NoodleCam…", then connected within seconds, without waiting for a Wi-Fi scan. | |
+| N14 | Turn the clock sync on from the home page while battery limits apply. | A "No battery limits" line shows under the switch; once allowed, it goes. Settings → Background has "New clip after sync", "Sync margin" (±5 s), the battery line and "Hide notification", and its "Background clock sync" line leads back to the home page. | |
 
 ## K. Acceptance: the four original problems
 

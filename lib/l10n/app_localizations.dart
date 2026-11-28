@@ -1720,6 +1720,12 @@ abstract class AppLocalizations {
   /// **'Connect to the camera first.'**
   String get watchNeedsCamera;
 
+  /// No description provided for @watchSwitchOnHome.
+  ///
+  /// In en, this message translates to:
+  /// **'The switch is on the home page.'**
+  String get watchSwitchOnHome;
+
   /// No description provided for @watchNewClip.
   ///
   /// In en, this message translates to:

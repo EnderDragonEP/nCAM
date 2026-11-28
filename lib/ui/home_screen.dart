@@ -88,6 +88,12 @@ class HomeScreen extends ConsumerWidget {
                   _StatusCard(status: s.status!, statusAt: s.statusAt),
                   const SizedBox(height: 12),
                   _TimeCard(state: s),
+                ],
+                // Beside the clock, and there without a connection: it works with the
+                // app closed.
+                const SizedBox(height: 12),
+                const _WatchCard(),
+                if (s.connected && s.status != null) ...[
                   if (s.filesError != null) ...[
                     const SizedBox(height: 12),
                     Card(
@@ -603,6 +609,73 @@ class _TimeCard extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The background clock sync's switch. It needs a saved camera, not a connection. Its
+/// other choices are in Settings; the battery one shows here too while it is needed,
+/// as without it Android may stop the sync.
+class _WatchCard extends ConsumerStatefulWidget {
+  const _WatchCard();
+
+  @override
+  ConsumerState<_WatchCard> createState() => _WatchCardState();
+}
+
+class _WatchCardState extends ConsumerState<_WatchCard> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back from Android's settings: the battery choice may have changed.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(batteryUnrestrictedProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final watch = ref.watch(cameraWatchProvider);
+    final saved = ref.watch(sessionProvider.select((s) => s.saved));
+    // Unknown while it is being read: no warning until it is known.
+    final limited =
+        watch.enabled &&
+        !(ref.watch(batteryUnrestrictedProvider).value ?? true);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.more_time),
+            title: Text(l.watchTitle),
+            subtitle: Text(saved == null ? l.watchNeedsCamera : l.watchHint),
+            value: watch.enabled,
+            onChanged: saved == null && !watch.enabled
+                ? null
+                : ref.read(cameraWatchProvider.notifier).setEnabled,
+          ),
+          if (limited)
+            ListTile(
+              leading: const Icon(Icons.battery_alert_outlined),
+              title: Text(l.watchBattery),
+              subtitle: Text(l.watchBatteryHint),
+              onTap: () async {
+                await ref.read(watchPlatformProvider).askUnrestricted();
+                ref.invalidate(batteryUnrestrictedProvider);
+              },
+            ),
+        ],
       ),
     );
   }

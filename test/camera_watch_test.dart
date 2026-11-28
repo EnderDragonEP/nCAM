@@ -7,6 +7,7 @@ import 'package:ncam/state/camera_watch.dart';
 import 'package:ncam/state/credentials.dart';
 import 'package:ncam/state/downloads.dart';
 import 'package:ncam/state/session.dart';
+import 'package:ncam/ui/app_shell.dart';
 import 'package:ncam/ui/home_screen.dart';
 import 'package:ncam/ui/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,35 +53,55 @@ void main() {
     store = MemoryCredentialStore(const CameraCredentials('NoodleCam', 'x'));
   });
 
-  testWidgets('off by default; turning it on starts it for the saved camera', (
+  testWidgets(
+    'off by default; the home page switch starts it for the saved camera',
+    (tester) async {
+      await open(tester, screen: const HomeScreen());
+      expect(
+        tester.widget<SwitchListTile>(tile("Background clock sync")).value,
+        isFalse,
+      );
+      expect(watch.running, isFalse);
+
+      await tester.tap(tile("Background clock sync"));
+      await tester.pumpAndSettle();
+      expect(watch.running, isTrue);
+      expect(watch.ssid, 'NoodleCam');
+      expect(watch.newClip, isTrue);
+      expect(watch.margin, const Duration(seconds: 5));
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('camera_watch'), isTrue);
+
+      await tester.tap(tile("Background clock sync"));
+      await tester.pumpAndSettle();
+      expect(watch.running, isFalse);
+    },
+  );
+
+  testWidgets('Settings has its other choices, and leads to the switch', (
     tester,
   ) async {
-    await open(tester);
-    expect(
-      tester.widget<SwitchListTile>(tile("Background clock sync")).value,
-      isFalse,
-    );
-    expect(watch.running, isFalse);
-    // The extra choices only show while it is on.
+    final c = await open(tester);
+    // Off: only the way to the switch.
+    expect(tile("Background clock sync"), findsNothing);
+    expect(find.text('The switch is on the home page.'), findsOneWidget);
     expect(find.text('Hide notification'), findsNothing);
+    expect(find.text('Sync margin'), findsNothing);
 
-    await tester.tap(tile("Background clock sync"));
+    await c.read(cameraWatchProvider.notifier).setEnabled(true);
     await tester.pumpAndSettle();
-    expect(watch.running, isTrue);
-    expect(watch.ssid, 'NoodleCam');
-    expect(watch.newClip, isTrue);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('camera_watch'), isTrue);
-
+    expect(find.text('Sync margin'), findsOneWidget);
     // Cutting the misnamed clip short can be turned off.
     await tester.tap(tile('New clip after sync'));
     await tester.pumpAndSettle();
     expect(watch.newClip, isFalse);
+    final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('camera_watch_new_clip'), isFalse);
 
-    await tester.tap(tile("Background clock sync"));
+    c.read(shellTabProvider.notifier).show(ShellTab.settings);
+    await tester.tap(find.text('Background clock sync'));
     await tester.pumpAndSettle();
-    expect(watch.running, isFalse);
+    expect(c.read(shellTabProvider), isNull); // the home page
   });
 
   testWidgets('a new sync margin goes to the running service', (tester) async {
@@ -114,6 +135,19 @@ void main() {
     expect(watch.margin, Duration.zero);
   });
 
+  testWidgets('the home page asks for no battery limits while they apply', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'camera_watch': true});
+    await open(tester, screen: const HomeScreen());
+    expect(find.text('No battery limits'), findsOneWidget);
+
+    await tester.tap(find.text('No battery limits'));
+    await tester.pumpAndSettle();
+    expect(watch.calls, contains('askUnrestricted'));
+    expect(find.text('No battery limits'), findsNothing);
+  });
+
   testWidgets('the notification and battery shortcuts open Android settings', (
     tester,
   ) async {
@@ -139,7 +173,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'camera_watch': true});
-    final c = await open(tester);
+    final c = await open(tester, screen: const HomeScreen());
     expect(watch.running, isTrue);
     await c.read(sessionProvider.notifier).forget();
     await tester.pumpAndSettle();
@@ -185,7 +219,7 @@ void main() {
 
   testWidgets('cannot be turned on without a saved camera', (tester) async {
     store = MemoryCredentialStore();
-    await open(tester);
+    await open(tester, screen: const HomeScreen());
     expect(
       tester.widget<SwitchListTile>(tile("Background clock sync")).onChanged,
       isNull,

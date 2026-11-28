@@ -1045,6 +1045,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchNeedsCamera => 'Connect to the camera first.';
 
   @override
+  String get watchSwitchOnHome => 'The switch is on the home page.';
+
+  @override
   String get watchNewClip => 'New clip after sync';
 
   @override
