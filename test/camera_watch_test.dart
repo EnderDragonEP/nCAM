@@ -83,6 +83,37 @@ void main() {
     expect(watch.running, isFalse);
   });
 
+  testWidgets('a new sync margin goes to the running service', (tester) async {
+    SharedPreferences.setMockInitialValues({'camera_watch': true});
+    await open(tester);
+    expect(watch.margin, const Duration(seconds: 5));
+
+    final tile = find.widgetWithText(ListTile, 'Sync margin');
+    expect(
+      find.descendant(of: tile, matching: find.text('±5 s')),
+      findsOneWidget,
+    );
+
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('±30 s'));
+    await tester.pumpAndSettle();
+    expect(watch.running, isTrue);
+    expect(watch.margin, const Duration(seconds: 30));
+    expect(
+      find.descendant(of: tile, matching: find.text('±30 s')),
+      findsOneWidget,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('sync_margin_seconds'), 30);
+
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Always sync'));
+    await tester.pumpAndSettle();
+    expect(watch.margin, Duration.zero);
+  });
+
   testWidgets('the notification and battery shortcuts open Android settings', (
     tester,
   ) async {

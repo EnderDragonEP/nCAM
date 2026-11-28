@@ -917,6 +917,28 @@
   "autoConnectHint": "Join the saved camera when the app opens.",
   "syncOnConnect": "Sync time on connect",
   "syncOnConnectHint": "Set the camera clock to the phone's.",
+  "syncMargin": "Sync margin",
+  "syncMarginHint": "Skip the sync when the clock is this close.",
+  "@syncMarginHint": {
+    "description": "Under Settings → Background: it applies to the background clock sync only."
+  },
+  "syncMarginAlways": "Always sync",
+  "@syncMarginAlways": {
+    "description": "Sync margin choice: set the camera clock every time, however close it is."
+  },
+  "syncMarginValue": "±{span}",
+  "@syncMarginValue": {
+    "description": "A sync margin, e.g. \"±5 s\".",
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "syncMarginExplain": "Only checked while the camera records.",
+  "@syncMarginExplain": {
+    "description": "In the sync margin dialog: the camera's clock can only be read while it records; otherwise it is always set."
+  },
   "autoPip": "Auto picture-in-picture",
   "autoPipHint": "Float video when you leave the app.",
   "sectionBackground": "Background",

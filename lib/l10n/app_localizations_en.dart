@@ -1007,6 +1007,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncOnConnectHint => 'Set the camera clock to the phone\'s.';
 
   @override
+  String get syncMargin => 'Sync margin';
+
+  @override
+  String get syncMarginHint => 'Skip the sync when the clock is this close.';
+
+  @override
+  String get syncMarginAlways => 'Always sync';
+
+  @override
+  String syncMarginValue(String span) {
+    return '±$span';
+  }
+
+  @override
+  String get syncMarginExplain => 'Only checked while the camera records.';
+
+  @override
   String get autoPip => 'Auto picture-in-picture';
 
   @override

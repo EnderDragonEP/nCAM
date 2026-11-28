@@ -258,6 +258,9 @@ The camera forgets the time whenever it loses power, and names its clips with th
 | N7 | Settings → "Hide notification" → switch the notification off. Repeat N2. | No notification; the clock is still set. | |
 | N8 | Restart the phone, then repeat N2 without opening nCAM. | The clock sync starts again by itself after the restart. | |
 | N9 | With the clock sync on and the camera off: open nCAM. Then, with the camera on and joined, tap Disconnect; switch the camera off for two minutes and on again. | The home page says "Waiting for NoodleCam" with no Cancel button. After Disconnect the notification says "Syncs when NoodleCam next starts"; nCAM stays off the camera until it restarts, then joins it and sets the clock. | |
+| N10 | Clock sync on, camera recording with the right time (connect once first), then swipe nCAM away (while it is open, its own sync on connect sets the clock). Turn the phone's Wi-Fi off and on, or walk out of range and back. | When nCAM rejoins, the notification says "Clock right at hh:mm (±5 s)" and no short clip appears in Recordings: the clock and the clip were left alone. | |
+| N11 | Settings → Background → "Sync margin" → "Always sync". Repeat N10, then set it back to ±5 s. | "Clock set at hh:mm": with Always sync the clock is set every time. | |
+| N12 | With the camera's clock right, connect from the app (Disconnect, then Connect). | The time card says "Clock synced at …": connecting from the app always sets the clock, whatever the margin. So does "Sync time". | |
 
 ## K. Acceptance: the four original problems
 

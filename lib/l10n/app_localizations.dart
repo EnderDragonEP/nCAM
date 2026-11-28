@@ -1648,6 +1648,36 @@ abstract class AppLocalizations {
   /// **'Set the camera clock to the phone\'s.'**
   String get syncOnConnectHint;
 
+  /// No description provided for @syncMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync margin'**
+  String get syncMargin;
+
+  /// Under Settings → Background: it applies to the background clock sync only.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip the sync when the clock is this close.'**
+  String get syncMarginHint;
+
+  /// Sync margin choice: set the camera clock every time, however close it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Always sync'**
+  String get syncMarginAlways;
+
+  /// A sync margin, e.g. "±5 s".
+  ///
+  /// In en, this message translates to:
+  /// **'±{span}'**
+  String syncMarginValue(String span);
+
+  /// In the sync margin dialog: the camera's clock can only be read while it records; otherwise it is always set.
+  ///
+  /// In en, this message translates to:
+  /// **'Only checked while the camera records.'**
+  String get syncMarginExplain;
+
   /// No description provided for @autoPip.
   ///
   /// In en, this message translates to:
