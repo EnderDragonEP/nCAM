@@ -116,9 +116,12 @@ class _LinkCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final l = context.l10n;
-    final name = state.saved?.ssid ?? l.defaultCameraName;
-    // The background clock sync is waiting for the camera: nothing to cancel here, it
-    // is meant to go on (switch it off in Settings to stop it).
+    final saved = state.saved;
+    final name = saved?.ssid ?? l.defaultCameraName;
+    final session = ref.read(sessionProvider.notifier);
+    // The background clock sync is waiting for the camera. It joins by itself once the
+    // camera shows up in a Wi-Fi scan, which Android can hold back for a while;
+    // Reconnect asks now. Nothing to cancel: waiting is its job (switch it off to stop).
     final watching =
         state.link == LinkState.lost && ref.watch(cameraWatchProvider).enabled;
     final (icon, color, title, subtitle) = switch (state.link) {
@@ -158,12 +161,20 @@ class _LinkCard extends ConsumerWidget {
         leading: Icon(icon, color: color, size: 32),
         title: Text(title),
         subtitle: Text(subtitle),
-        trailing: state.link == LinkState.disconnected || watching
+        trailing: watching
+            ? saved == null
+                  ? null
+                  : TextButton(
+                      onPressed: () =>
+                          session.connect(saved.ssid, saved.password),
+                      child: Text(l.reconnect),
+                    )
+            : state.link == LinkState.disconnected
             ? null
             : TextButton(
                 // The same action, named for what it does at the time: stop
                 // trying while joining or rejoining, leave once connected.
-                onPressed: ref.read(sessionProvider.notifier).disconnect,
+                onPressed: session.disconnect,
                 child: Text(
                   state.link == LinkState.connected ? l.disconnect : l.cancel,
                 ),

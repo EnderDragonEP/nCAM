@@ -227,6 +227,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disconnect => 'Disconnect';
 
   @override
+  String get reconnect => 'Reconnect';
+
+  @override
   String get scanNone => 'No networks found. Turn Wi-Fi on, or type the name.';
 
   @override

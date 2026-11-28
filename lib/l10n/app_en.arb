@@ -199,6 +199,10 @@
     }
   },
   "disconnect": "Disconnect",
+  "reconnect": "Reconnect",
+  "@reconnect": {
+    "description": "Home page, while the background clock sync waits for the camera: join it now."
+  },
   "scanNone": "No networks found. Turn Wi-Fi on, or type the name.",
   "scanNoPermission": "Without that permission, networks can't be listed. You can type the name.",
   "scanFailed": "Scan failed: {detail}",

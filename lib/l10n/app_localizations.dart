@@ -454,6 +454,12 @@ abstract class AppLocalizations {
   /// **'Disconnect'**
   String get disconnect;
 
+  /// Home page, while the background clock sync waits for the camera: join it now.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get reconnect;
+
   /// No description provided for @scanNone.
   ///
   /// In en, this message translates to:

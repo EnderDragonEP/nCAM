@@ -148,7 +148,7 @@ void main() {
   });
 
   testWidgets(
-    'while it waits for the camera, the home page has nothing to cancel',
+    'while it waits for the camera, the home page offers Reconnect, not Cancel',
     (tester) async {
       SharedPreferences.setMockInitialValues({'camera_watch': true});
       await open(tester, screen: const HomeScreen());
@@ -163,6 +163,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.widgetWithText(TextButton, 'Cancel'), findsNothing);
+
+      // Back in the car: join now rather than when a Wi-Fi scan finds it.
+      final joins = camera.connectCount;
+      await tester.tap(find.widgetWithText(TextButton, 'Reconnect'));
+      await tester.pumpAndSettle();
+      expect(camera.connectCount, joins + 1);
+      expect(find.text('Connected to NoodleCam'), findsOneWidget);
     },
   );
 
