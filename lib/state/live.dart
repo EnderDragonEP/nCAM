@@ -62,6 +62,19 @@ class LiveState {
   );
 }
 
+/// The camera's views (command 3028), checked on the real camera: front only, rear
+/// only, and both side by side.
+const liveViewFront = 0;
+const liveViewRear = 1;
+const liveViewBoth = 2;
+
+/// The front picture with the rear one small in its top-left corner, as the camera's
+/// own screen can show it.
+const liveViewInset = 3;
+
+/// The views the live screen offers. One the camera reports beyond these is offered too.
+const liveViews = [liveViewFront, liveViewRear, liveViewBoth, liveViewInset];
+
 /// Live pictures per second below which the live view counts as slowed down.
 const liveSlowFps = 12;
 
@@ -170,8 +183,9 @@ class LiveController extends Notifier<LiveState> {
               message: null,
             );
           },
-          onError: (Object e) =>
-              _onEnded((_) => e is TransportException ? e.message : '$e'),
+          onError: (Object e) => TransportException.isVpnBlocked(e)
+              ? _onVpnBlocked()
+              : _onEnded((_) => e is TransportException ? e.message : '$e'),
           onDone: () => _onEnded((AppLocalizations l) => l.liveStreamClosed),
         );
     _timer = Timer(ref.read(liveStartTimeoutProvider), _onSilent);
@@ -255,6 +269,13 @@ class LiveController extends Notifier<LiveState> {
       message: (AppLocalizations l) => l.liveReconnecting,
     );
     _timer = Timer(ref.read(liveRetryDelayProvider), _open);
+  }
+
+  /// A VPN on the phone keeps the app off the camera's Wi-Fi. Retrying, or rebuilding
+  /// the link, cannot help until the user changes the VPN; Try again checks.
+  void _onVpnBlocked() {
+    if (_disposed) return;
+    _fail((AppLocalizations l) => l.vpnBlockedShort);
   }
 
   void _fail(Msg message) {

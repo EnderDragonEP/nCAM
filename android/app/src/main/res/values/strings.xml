@@ -21,7 +21,11 @@
     <string name="watch_setting_clock">Setting %1$s\'s clock…</string>
     <string name="watch_synced">Clock set at %1$s</string>
     <string name="watch_synced_new_clip">Clock set at %1$s · new clip started</string>
+    <!-- %1$s: a time (HH:mm); %2$d: the sync margin in seconds. -->
+    <string name="watch_clock_right">Clock right at %1$s (±%2$d s)</string>
     <string name="watch_failed">Could not set the clock: %1$s</string>
+    <!-- A VPN on the phone stops the app from using the camera's Wi-Fi. -->
+    <string name="watch_failed_vpn">Could not set the clock: VPN is blocking the camera</string>
     <string name="watch_standby">Syncs when %1$s next starts</string>
     <string name="alert_not_recording">The camera is NOT recording</string>
     <string name="alert_not_recording_text">It did not start again after the clock was set.</string>

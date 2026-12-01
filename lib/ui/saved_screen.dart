@@ -8,7 +8,7 @@ import '../state/clip_names.dart';
 import '../state/downloads.dart';
 import 'clip_thumbnail.dart';
 import 'format.dart';
-import 'player_screen.dart';
+import 'picture_screen.dart';
 import 'recording_search.dart';
 
 /// Clips already on the phone, with their names, and a search over names and dates.
@@ -289,11 +289,9 @@ class _SavedTile extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onDelete;
 
-  void _play(BuildContext context, Lens lens) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => PlayerScreen(recording: recording, lens: lens),
-    ),
-  );
+  /// Plays a clip, or shows a picture.
+  void _play(BuildContext context, Lens lens) =>
+      openRecording(context, recording, lens);
 
   @override
   Widget build(BuildContext context) {
@@ -328,7 +326,10 @@ class _SavedTile extends StatelessWidget {
                     children: [
                       for (final f in r.files)
                         ActionChip(
-                          avatar: const Icon(Icons.play_arrow, size: 18),
+                          avatar: Icon(
+                            f.isPhoto ? Icons.photo_outlined : Icons.play_arrow,
+                            size: 18,
+                          ),
                           label: Text(
                             l.chipSize(switch (f.lens) {
                               Lens.front => l.front,
@@ -336,7 +337,7 @@ class _SavedTile extends StatelessWidget {
                               Lens.unknown => f.name,
                             }, formatBytes(f.size)),
                           ),
-                          onPressed: f.isVideo
+                          onPressed: f.isMedia
                               ? () => _play(context, f.lens)
                               : null,
                         ),

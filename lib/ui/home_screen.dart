@@ -71,6 +71,10 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 _LinkCard(state: s),
                 const RecordingPausedBanner(margin: EdgeInsets.only(top: 12)),
+                if (s.vpnBlocked && s.connected) ...[
+                  const SizedBox(height: 12),
+                  const _VpnCard(),
+                ],
                 if (s.error != null) ...[
                   const SizedBox(height: 12),
                   _ErrorCard(message: s.error!(l)),
@@ -84,6 +88,12 @@ class HomeScreen extends ConsumerWidget {
                   _StatusCard(status: s.status!, statusAt: s.statusAt),
                   const SizedBox(height: 12),
                   _TimeCard(state: s),
+                ],
+                // Beside the clock, and there without a connection: it works with the
+                // app closed.
+                const SizedBox(height: 12),
+                const _WatchCard(),
+                if (s.connected && s.status != null) ...[
                   if (s.filesError != null) ...[
                     const SizedBox(height: 12),
                     Card(
@@ -112,9 +122,12 @@ class _LinkCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final l = context.l10n;
-    final name = state.saved?.ssid ?? l.defaultCameraName;
-    // The background clock sync is waiting for the camera: nothing to cancel here, it
-    // is meant to go on (switch it off in Settings to stop it).
+    final saved = state.saved;
+    final name = saved?.ssid ?? l.defaultCameraName;
+    final session = ref.read(sessionProvider.notifier);
+    // The background clock sync is waiting for the camera. It joins by itself once the
+    // camera shows up in a Wi-Fi scan, which Android can hold back for a while;
+    // Reconnect asks now. Nothing to cancel: waiting is its job (switch it off to stop).
     final watching =
         state.link == LinkState.lost && ref.watch(cameraWatchProvider).enabled;
     final (icon, color, title, subtitle) = switch (state.link) {
@@ -154,12 +167,20 @@ class _LinkCard extends ConsumerWidget {
         leading: Icon(icon, color: color, size: 32),
         title: Text(title),
         subtitle: Text(subtitle),
-        trailing: state.link == LinkState.disconnected || watching
+        trailing: watching
+            ? saved == null
+                  ? null
+                  : TextButton(
+                      onPressed: () =>
+                          session.connect(saved.ssid, saved.password),
+                      child: Text(l.reconnect),
+                    )
+            : state.link == LinkState.disconnected
             ? null
             : TextButton(
                 // The same action, named for what it does at the time: stop
                 // trying while joining or rejoining, leave once connected.
-                onPressed: ref.read(sessionProvider.notifier).disconnect,
+                onPressed: session.disconnect,
                 child: Text(
                   state.link == LinkState.connected ? l.disconnect : l.cancel,
                 ),
@@ -181,6 +202,61 @@ class _ErrorCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Text(message, style: TextStyle(color: scheme.onErrorContainer)),
+      ),
+    );
+  }
+}
+
+/// Joined, but a VPN on the phone keeps the app off the camera's Wi-Fi. The app keeps
+/// trying, so the card goes once the VPN lets it through.
+class _VpnCard extends ConsumerWidget {
+  const _VpnCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l = context.l10n;
+    final text = TextStyle(color: scheme.onErrorContainer);
+    return Card(
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.vpn_lock_outlined, color: scheme.onErrorContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l.vpnBlockedTitle,
+                    style: theme.textTheme.titleMedium?.merge(text),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(l.vpnBlockedBody, style: text),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    await ref.read(transportProvider).openVpnSettings();
+                  } catch (e) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(l.vpnSettingsFailed('$e'))),
+                    );
+                  }
+                },
+                child: Text(l.vpnSettings),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -532,6 +608,73 @@ class _TimeCard extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The background clock sync's switch. It needs a saved camera, not a connection. Its
+/// other choices are in Settings; the battery one shows here too while it is needed,
+/// as without it Android may stop the sync.
+class _WatchCard extends ConsumerStatefulWidget {
+  const _WatchCard();
+
+  @override
+  ConsumerState<_WatchCard> createState() => _WatchCardState();
+}
+
+class _WatchCardState extends ConsumerState<_WatchCard> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back from Android's settings: the battery choice may have changed.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(batteryUnrestrictedProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final watch = ref.watch(cameraWatchProvider);
+    final saved = ref.watch(sessionProvider.select((s) => s.saved));
+    // Unknown while it is being read: no warning until it is known.
+    final limited =
+        watch.enabled &&
+        !(ref.watch(batteryUnrestrictedProvider).value ?? true);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.more_time),
+            title: Text(l.watchTitle),
+            subtitle: Text(saved == null ? l.watchNeedsCamera : l.watchHint),
+            value: watch.enabled,
+            onChanged: saved == null && !watch.enabled
+                ? null
+                : ref.read(cameraWatchProvider.notifier).setEnabled,
+          ),
+          if (limited)
+            ListTile(
+              leading: const Icon(Icons.battery_alert_outlined),
+              title: Text(l.watchBattery),
+              subtitle: Text(l.watchBatteryHint),
+              onTap: () async {
+                await ref.read(watchPlatformProvider).askUnrestricted();
+                ref.invalidate(batteryUnrestrictedProvider);
+              },
+            ),
+        ],
       ),
     );
   }

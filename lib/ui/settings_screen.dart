@@ -9,7 +9,9 @@ import '../state/dock_side.dart';
 import '../state/pip.dart';
 import '../state/session.dart';
 import '../state/settings.dart';
+import '../state/sync_margin.dart';
 import '../state/sync_on_connect.dart';
+import 'app_shell.dart';
 import 'appearance_tiles.dart';
 import 'format.dart';
 
@@ -95,6 +97,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (picked == null || picked == setting.value) return;
     await _run(l.changingSetting, () => _controller.change(setting, picked));
+  }
+
+  Future<void> _chooseMargin() async {
+    final l = context.l10n;
+    final current = ref.read(syncMarginProvider);
+    final picked = await showDialog<Duration>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l.syncMargin),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(l.syncMarginExplain),
+          ),
+          for (final seconds in syncMarginChoices)
+            SimpleDialogOption(
+              onPressed: () =>
+                  Navigator.pop(context, Duration(seconds: seconds)),
+              child: Row(
+                children: [
+                  Icon(
+                    seconds == current.inSeconds
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(syncMarginLabel(l, Duration(seconds: seconds))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == current) return;
+    await ref.read(syncMarginProvider.notifier).set(picked);
   }
 
   Future<bool> _confirm({
@@ -354,24 +392,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  /// The background clock sync. Needs a saved camera, not a connection.
+  /// The background clock sync's other choices. It is switched on and off on the home
+  /// page, beside the clock; this says so and leads there.
   List<Widget> _watchTiles(Widget Function(String) header) {
     final l = context.l10n;
     final watch = ref.watch(cameraWatchProvider);
     final controller = ref.read(cameraWatchProvider.notifier);
-    final saved = ref.watch(sessionProvider.select((s) => s.saved));
     final platform = ref.read(watchPlatformProvider);
     final unrestricted = ref.watch(batteryUnrestrictedProvider).value ?? false;
     return [
       header(l.sectionBackground),
-      SwitchListTile(
-        secondary: const Icon(Icons.more_time),
+      ListTile(
+        leading: const Icon(Icons.more_time),
         title: Text(l.watchTitle),
-        subtitle: Text(saved == null ? l.watchNeedsCamera : l.watchHint),
-        value: watch.enabled,
-        onChanged: saved == null && !watch.enabled
-            ? null
-            : controller.setEnabled,
+        subtitle: Text(l.watchSwitchOnHome),
+        trailing: Text(watch.enabled ? l.optionOn : l.optionOff),
+        onTap: () => ref.read(shellTabProvider.notifier).show(null),
       ),
       if (watch.enabled) ...[
         SwitchListTile(
@@ -380,6 +416,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           subtitle: Text(l.watchNewClipHint),
           value: watch.newClip,
           onChanged: controller.setNewClip,
+        ),
+        // Only the background clock sync uses it: connecting from the app and Sync
+        // time always set the clock.
+        ListTile(
+          leading: const Icon(Icons.av_timer),
+          title: Text(l.syncMargin),
+          subtitle: Text(l.syncMarginHint),
+          trailing: Text(syncMarginLabel(l, ref.watch(syncMarginProvider))),
+          onTap: _chooseMargin,
         ),
         ListTile(
           leading: Icon(
@@ -444,6 +489,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 }
+
+/// "Always sync" or "±5 s".
+String syncMarginLabel(AppLocalizations l, Duration margin) =>
+    margin == Duration.zero
+    ? l.syncMarginAlways
+    : l.syncMarginValue(l.spanSeconds(margin.inSeconds));
 
 class _WifiDialog extends StatefulWidget {
   const _WifiDialog({required this.ssid});

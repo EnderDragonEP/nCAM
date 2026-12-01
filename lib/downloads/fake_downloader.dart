@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'downloader.dart';
 
@@ -100,6 +101,18 @@ class FakeDownloader implements Downloader {
   @override
   Future<String?> localUri(String name) async =>
       local.containsKey(name) ? 'content://media/fake/$name' : null;
+
+  /// What [readLocal] gives for a saved file: the smallest JPEG.
+  static final pictureBytes = Uint8List.fromList(const [
+    0xFF,
+    0xD8,
+    0xFF,
+    0xD9,
+  ]);
+
+  @override
+  Future<Uint8List?> readLocal(String name) async =>
+      local.containsKey(name) ? pictureBytes : null;
 
   @override
   Future<bool> deleteLocal(String name) async {

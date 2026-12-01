@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 enum DownloadState { queued, running, waiting, done, failed, cancelled }
 
 class DownloadJob {
@@ -97,6 +99,10 @@ abstract class Downloader {
 
   /// Address of the phone's copy of [name] for the video player, or null if there is none.
   Future<String?> localUri(String name);
+
+  /// The contents of the phone's copy of [name] (a picture, to show), or null if there is
+  /// none.
+  Future<Uint8List?> readLocal(String name);
 
   /// Deletes the phone's copy of [name]. The file on the camera is not touched.
   Future<bool> deleteLocal(String name);

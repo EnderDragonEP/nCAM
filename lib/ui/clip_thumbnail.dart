@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../camera/models.dart';
 import '../state/thumbnails.dart';
 
-/// Preview picture for a clip on the camera, loaded when the row first appears.
+/// Preview picture for a clip or picture, loaded when the row first appears.
 class ClipThumbnail extends ConsumerStatefulWidget {
   const ClipThumbnail({
     super.key,
@@ -97,6 +97,8 @@ class _ClipThumbnailState extends ConsumerState<ClipThumbnail> {
     );
   }
 
-  Widget _placeholder(ColorScheme scheme) =>
-      Icon(Icons.movie_outlined, color: scheme.outline);
+  Widget _placeholder(ColorScheme scheme) => Icon(
+    widget.file.isPhoto ? Icons.image_outlined : Icons.movie_outlined,
+    color: scheme.outline,
+  );
 }

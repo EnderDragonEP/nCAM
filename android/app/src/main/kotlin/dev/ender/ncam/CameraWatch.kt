@@ -45,7 +45,15 @@ object CameraWatch {
     private const val PREFS = "camera_watch"
     private const val KEY_ALIAS = "ncam_camera_watch"
 
-    class Config(val ssid: String, val password: String, val newClip: Boolean)
+    /** [marginSeconds]: a camera clock this close to the phone's is left alone (0: never). */
+    class Config(
+        val ssid: String,
+        val password: String,
+        val newClip: Boolean,
+        val marginSeconds: Int,
+    )
+
+    private const val DEFAULT_MARGIN_SECONDS = 5
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -62,16 +70,22 @@ object CameraWatch {
             DiagLog.add("clock sync: could not read the saved password (${e.message})")
             return null
         }
-        return Config(ssid, password, p.getBoolean("newClip", true))
+        return Config(
+            ssid,
+            password,
+            p.getBoolean("newClip", true),
+            p.getInt("margin", DEFAULT_MARGIN_SECONDS),
+        )
     }
 
     /** Turns it on (or updates the camera's details) and starts the service. */
-    fun start(context: Context, ssid: String, password: String, newClip: Boolean) {
+    fun start(context: Context, ssid: String, password: String, newClip: Boolean, marginSeconds: Int) {
         prefs(context).edit()
             .putBoolean("enabled", true)
             .putString("ssid", ssid)
             .putString("password", encrypt(password))
             .putBoolean("newClip", newClip)
+            .putInt("margin", marginSeconds.coerceAtLeast(0))
             .apply()
         val app = context.applicationContext
         app.startForegroundService(Intent(app, CameraWatchService::class.java))
@@ -242,9 +256,11 @@ class CameraWatchService : Service() {
     /** Runs on [worker]. */
     private fun syncClock(config: CameraWatch.Config) {
         val summary = try {
-            val result = CameraClock.run(config.newClip)
+            val result = CameraClock.run(config.newClip, config.marginSeconds)
             val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
             when (result) {
+                CameraClock.Result.LEFT_ALONE ->
+                    getString(R.string.watch_clock_right, time, config.marginSeconds)
                 CameraClock.Result.SYNCED -> getString(R.string.watch_synced, time)
                 CameraClock.Result.NEW_CLIP -> getString(R.string.watch_synced_new_clip, time)
                 CameraClock.Result.NOT_RECORDING -> {
@@ -254,7 +270,11 @@ class CameraWatchService : Service() {
             }
         } catch (e: Exception) {
             DiagLog.add("clock sync: failed: ${e.message}")
-            getString(R.string.watch_failed, e.message ?: e.javaClass.simpleName)
+            if (CameraLink.blockedByVpn(e)) {
+                getString(R.string.watch_failed_vpn)
+            } else {
+                getString(R.string.watch_failed, e.message ?: e.javaClass.simpleName)
+            }
         }
         main.post { if (lastState == CameraLink.STATE_CONNECTED) update(summary) }
     }
@@ -440,7 +460,18 @@ object CameraClock {
     private const val BASE = "http://192.168.1.254"
     private val NAME = Regex("""(\d{4})_(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})_(\d+)[A-Za-z]\.TS""")
 
-    enum class Result { SYNCED, NEW_CLIP, NOT_RECORDING }
+    enum class Result { SYNCED, NEW_CLIP, NOT_RECORDING, LEFT_ALONE }
+
+    /** The clip being recorded: the time its name says it started, and its last write. */
+    private class Clip(val named: LocalDateTime, val written: LocalDateTime?)
+
+    // A row of the camera's folder page:
+    // <tr><td><a href="/Novatek/Movie/x.TS"><b>x.TS</b></a><td align=right> 231.33 MB<td align=right>2026/11/10 18:45:48
+    private val ROW = Regex(
+        """<b>(\d{4})_(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})_(\d+)[A-Za-z]\.TS</b></a><td[^>]*>[^<]*""" +
+            """<td[^>]*>\s*(\d{4})/(\d{1,2})/(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private fun command(query: String): Pair<Int, Long> {
         val body = String(CameraLink.get("$BASE/?custom=1&$query", emptyMap(), 10_000, 64 * 1024).body)
@@ -454,23 +485,46 @@ object CameraClock {
 
     private fun pause(ms: Long) = Thread.sleep(ms)
 
-    /**
-     * Sets the camera's clock to the phone's. With [newClip], a clip the camera started
-     * with the wrong time is cut short (recording stops and starts again, about two
-     * seconds), so the rest of the drive is named correctly.
-     */
-    fun run(newClip: Boolean): Result {
-        // The link is up a moment before the camera's web server answers.
+    /** [recordingSeconds], waiting for the camera: the link is up a moment before its web server answers. */
+    private fun recordingSecondsOnceUp(): Long {
         var tries = 0
         while (true) {
             try {
-                recordingSeconds()
-                break
+                return recordingSeconds()
             } catch (e: IOException) {
                 if (++tries >= 6) throw e
                 pause(1_000)
             }
         }
+    }
+
+    /**
+     * Sets the camera's clock to the phone's. With [newClip], a clip the camera started
+     * with the wrong time is cut short (recording stops and starts again, about two
+     * seconds), so the rest of the drive is named correctly.
+     *
+     * A camera that is recording shows its clock in the clip being written. When that
+     * clip's name and its write time are both within [marginSeconds] of the phone's
+     * clock, the clock is left alone and so is the clip. Otherwise, and whenever the
+     * camera's clock cannot be told, it is set.
+     */
+    fun run(newClip: Boolean, marginSeconds: Int): Result {
+        val seconds = recordingSecondsOnceUp()
+        val margin = Duration.ofSeconds(marginSeconds.toLong().coerceAtLeast(0))
+        val startedAt = LocalDateTime.now().minusSeconds(seconds)
+        val clip = if (seconds > 0 && (newClip || !margin.isZero)) recordingClip() else null
+        val checkedAt = LocalDateTime.now()
+        // How far the clip's name is from when it really started, and how far the
+        // camera's clock (its last write) is from the phone's.
+        val misnamedBy = clip?.let { Duration.between(startedAt, it.named) }
+        val aheadBy = clip?.written?.let { Duration.between(checkedAt, it) }
+        if (!margin.isZero && misnamedBy != null && aheadBy != null &&
+            misnamedBy.abs() <= margin && aheadBy.abs() <= margin
+        ) {
+            DiagLog.add("clock sync: camera clock ${aheadBy.seconds} s off, within ±$marginSeconds s; left alone")
+            return Result.LEFT_ALONE
+        }
+
         val now = LocalDateTime.now()
         val date = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
         val time = URLEncoder.encode(now.format(DateTimeFormatter.ofPattern("HH:mm:ss")), "UTF-8")
@@ -481,11 +535,7 @@ object CameraClock {
         }
         DiagLog.add("clock sync: camera clock set to $date ${now.toLocalTime().withNano(0)}")
         if (!newClip || FastMode.phase != FastMode.IDLE) return Result.SYNCED
-
-        val seconds = recordingSeconds()
-        if (seconds <= 0) return Result.SYNCED
-        val misnamedBy = misnamedBy(now, seconds) ?: return Result.SYNCED
-        if (misnamedBy.abs() <= Duration.ofSeconds(90)) return Result.SYNCED
+        if (misnamedBy == null || misnamedBy.abs() <= Duration.ofSeconds(90)) return Result.SYNCED
         DiagLog.add("clock sync: the clip being recorded is named ${misnamedBy.toMinutes()} min off; starting a new one")
         command("cmd=2001&par=0")
         for (i in 0 until 10) {
@@ -495,18 +545,33 @@ object CameraClock {
         return if (startRecording()) Result.NEW_CLIP else Result.NOT_RECORDING
     }
 
-    /** How far the name of the clip being recorded is from when it really started. */
-    private fun misnamedBy(now: LocalDateTime, seconds: Long): Duration? {
-        val page = String(CameraLink.get("$BASE/Novatek/Movie/", emptyMap(), 10_000, 4 * 1024 * 1024).body)
-        // The newest clip has the highest number.
-        val newest = NAME.findAll(page).maxByOrNull { it.groupValues[7].toInt() } ?: return null
-        val g = newest.groupValues
-        val named = try {
-            LocalDateTime.of(g[1].toInt(), g[2].toInt(), g[3].toInt(), g[4].toInt(), g[5].toInt(), g[6].toInt())
-        } catch (_: Exception) {
+    /**
+     * The clip being recorded, from the camera's folder page (the newest clip has the
+     * highest number), or null if the page cannot be read: the clock is then set anyway.
+     */
+    private fun recordingClip(): Clip? {
+        val page = try {
+            String(CameraLink.get("$BASE/Novatek/Movie/", emptyMap(), 10_000, 4 * 1024 * 1024).body)
+        } catch (e: IOException) {
+            DiagLog.add("clock sync: could not read the clip list (${e.message})")
             return null
         }
-        return Duration.between(now.minusSeconds(seconds), named)
+        fun at(v: List<String>, from: Int): LocalDateTime? = try {
+            LocalDateTime.of(
+                v[from].toInt(), v[from + 1].toInt(), v[from + 2].toInt(),
+                v[from + 3].toInt(), v[from + 4].toInt(), v[from + 5].toInt(),
+            )
+        } catch (_: Exception) {
+            null
+        }
+        val row = ROW.findAll(page).maxByOrNull { it.groupValues[7].toInt() }
+        if (row != null) {
+            val named = at(row.groupValues, 1) ?: return null
+            return Clip(named, at(row.groupValues, 8))
+        }
+        // A page laid out differently: the name alone, so the clock is not judged.
+        val newest = NAME.findAll(page).maxByOrNull { it.groupValues[7].toInt() } ?: return null
+        return at(newest.groupValues, 1)?.let { Clip(it, null) }
     }
 
     /** Starts recording and checks that it runs, trying twice. */

@@ -20,6 +20,7 @@ import android.provider.MediaStore
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -28,7 +29,8 @@ import java.net.URL
  * screen off or the app in the background.
  *
  * Each file is first written to a private ".part" file so an interrupted download resumes
- * with an HTTP Range request, then moved into the phone's gallery (Movies/nCAM).
+ * with an HTTP Range request, then moved into the phone's gallery: clips to Movies/nCAM,
+ * pictures to Pictures/nCAM.
  */
 class DownloadService : Service() {
     private var worker: Thread? = null
@@ -198,7 +200,9 @@ class DownloadService : Service() {
                 // Any progress means the link works; start counting failures afresh.
                 if (partial.length() > before) failures = 0
                 failures++
-                job.error = e.message ?: e.javaClass.simpleName
+                job.error =
+                    if (CameraLink.blockedByVpn(e)) "VPN is blocking the camera"
+                    else e.message ?: e.javaClass.simpleName
                 job.bytesPerSecond = 0
                 if (failures > RETRY_DELAYS_MS.size) {
                     // The partial file is kept, so a manual retry resumes from here.
@@ -284,50 +288,9 @@ class DownloadService : Service() {
         }
     }
 
-    /** Moves the finished file into the gallery: Movies/nCAM for video, Download/nCAM otherwise. */
+    /** Moves the finished file into the gallery (see [saveToGallery]). */
     private fun publish(job: Downloads.Job, partial: File) {
-        val lower = job.name.lowercase()
-        val isVideo = lower.endsWith(".ts") || lower.endsWith(".mp4") || lower.endsWith(".mov")
-        val collection =
-            if (isVideo) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            else MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val folder =
-            (if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_DOWNLOADS) + "/nCAM"
-        val mime = when {
-            lower.endsWith(".ts") -> "video/mp2t"
-            lower.endsWith(".mp4") -> "video/mp4"
-            lower.endsWith(".mov") -> "video/quicktime"
-            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
-            else -> "application/octet-stream"
-        }
-        val resolver = contentResolver
-        // Replace an earlier copy of the same file instead of creating "name (1)".
-        try {
-            resolver.delete(
-                collection,
-                "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-                arrayOf(job.name, "$folder/"),
-            )
-        } catch (_: Exception) {
-            // A copy this app does not own (e.g. from before a reinstall) stays; Android
-            // then stores the new one under a numbered name.
-        }
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, job.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(collection, values) ?: throw IOException("could not create the gallery entry")
-        try {
-            resolver.openOutputStream(uri)?.use { out ->
-                partial.inputStream().use { it.copyTo(out, 1024 * 1024) }
-            } ?: throw IOException("could not open the gallery entry")
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        } catch (e: Exception) {
-            resolver.delete(uri, null, null)
-            throw IOException("could not save to the gallery: ${e.message}")
-        }
+        partial.inputStream().use { saveToGallery(this, job.name, it) }
         partial.delete()
     }
 
@@ -388,16 +351,133 @@ class DownloadService : Service() {
         private const val NOTIFICATION_ID = 1
         private val RETRY_DELAYS_MS = longArrayOf(2_000, 4_000, 8_000, 15_000, 30_000, 30_000)
 
+        private fun isVideo(name: String): Boolean {
+            val lower = name.lowercase()
+            return lower.endsWith(".ts") || lower.endsWith(".mp4") || lower.endsWith(".mov")
+        }
+
+        private fun isPicture(name: String): Boolean {
+            val lower = name.lowercase()
+            return lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+        }
+
+        private fun mimeOf(name: String): String {
+            val lower = name.lowercase()
+            return when {
+                lower.endsWith(".ts") -> "video/mp2t"
+                lower.endsWith(".mp4") -> "video/mp4"
+                lower.endsWith(".mov") -> "video/quicktime"
+                isPicture(lower) -> "image/jpeg"
+                else -> "application/octet-stream"
+            }
+        }
+
+        private val videos get() = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        private val pictures get() = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        private val downloads get() = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        private val VIDEO_FOLDER = Environment.DIRECTORY_MOVIES + "/nCAM"
+        private val PICTURE_FOLDER = Environment.DIRECTORY_PICTURES + "/nCAM"
+        private val OTHER_FOLDER = Environment.DIRECTORY_DOWNLOADS + "/nCAM"
+
+        /** The gallery collection and folder a file of this name is saved to. */
+        private fun placeFor(name: String): Pair<Uri, String> = when {
+            isVideo(name) -> videos to VIDEO_FOLDER
+            isPicture(name) -> pictures to PICTURE_FOLDER
+            else -> downloads to OTHER_FOLDER
+        }
+
+        /**
+         * Everywhere this app saves to. Download/nCAM also holds the pictures saved before
+         * they went to Pictures/nCAM (see [movePicturesToGallery]).
+         */
+        private fun places(): List<Pair<Uri, String>> = listOf(
+            videos to "$VIDEO_FOLDER/",
+            pictures to "$PICTURE_FOLDER/",
+            downloads to "$OTHER_FOLDER/",
+        )
+
+        /**
+         * Writes [source] into the phone's gallery as [name]: clips to Movies/nCAM,
+         * pictures to Pictures/nCAM, anything else to Download/nCAM. An earlier copy of
+         * the same file there is replaced instead of a "name (1)" being added.
+         */
+        @Throws(IOException::class)
+        fun saveToGallery(context: Context, name: String, source: InputStream) {
+            val (collection, folder) = placeFor(name)
+            val resolver = context.contentResolver
+            try {
+                resolver.delete(
+                    collection,
+                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                    arrayOf(name, "$folder/"),
+                )
+            } catch (_: Exception) {
+                // A copy this app does not own (e.g. from before a reinstall) stays; Android
+                // then stores the new one under a numbered name.
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(name))
+                put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(collection, values)
+                ?: throw IOException("could not create the gallery entry")
+            try {
+                resolver.openOutputStream(uri)?.use { out -> source.copyTo(out, 1024 * 1024) }
+                    ?: throw IOException("could not open the gallery entry")
+                resolver.update(
+                    uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null,
+                )
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw IOException("could not save to the gallery: ${e.message}")
+            }
+        }
+
+        /**
+         * Pictures used to be saved to Download/nCAM, where the gallery app does not show
+         * them. Moves the ones this app saved there to Pictures/nCAM: each is copied, then
+         * the old entry removed. Cheap when there is nothing to move. Blocking.
+         */
+        fun movePicturesToGallery(context: Context) {
+            val resolver = context.contentResolver
+            val old = ArrayList<Pair<Long, String>>()
+            try {
+                resolver.query(
+                    downloads,
+                    arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                    arrayOf("$OTHER_FOLDER/"),
+                    null,
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        val name = c.getString(1) ?: continue
+                        if (isPicture(name)) old.add(c.getLong(0) to name)
+                    }
+                }
+            } catch (e: Exception) {
+                DiagLog.add("gallery: could not look for pictures in Download/nCAM: ${e.message}")
+                return
+            }
+            for ((id, name) in old) {
+                val from = ContentUris.withAppendedId(downloads, id)
+                try {
+                    resolver.openInputStream(from)?.use { saveToGallery(context, name, it) }
+                        ?: throw IOException("could not open it")
+                    resolver.delete(from, null, null)
+                    DiagLog.add("gallery: moved $name to $PICTURE_FOLDER")
+                } catch (e: Exception) {
+                    // Left where it is; the app still finds it there.
+                    DiagLog.add("gallery: could not move $name: ${e.message}")
+                }
+            }
+        }
+
         /** Names and sizes of files this app has saved to the gallery. */
         fun localFiles(context: Context): Map<String, Long> {
             val result = HashMap<String, Long>()
-            val collections = listOf(
-                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to
-                    Environment.DIRECTORY_MOVIES + "/nCAM/",
-                MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to
-                    Environment.DIRECTORY_DOWNLOADS + "/nCAM/",
-            )
-            for ((collection, folder) in collections) {
+            for ((collection, folder) in places()) {
                 context.contentResolver.query(
                     collection,
                     arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE),
@@ -407,7 +487,8 @@ class DownloadService : Service() {
                 )?.use { c ->
                     while (c.moveToNext()) {
                         val name = c.getString(0) ?: continue
-                        result[name] = c.getLong(1)
+                        // The first place found wins, as in [localUri].
+                        if (name !in result) result[name] = c.getLong(1)
                     }
                 }
             }
@@ -416,13 +497,7 @@ class DownloadService : Service() {
 
         /** The gallery entry this app saved under [name], or null. */
         fun localUri(context: Context, name: String): Uri? {
-            val collections = listOf(
-                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to
-                    Environment.DIRECTORY_MOVIES + "/nCAM/",
-                MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to
-                    Environment.DIRECTORY_DOWNLOADS + "/nCAM/",
-            )
-            for ((collection, folder) in collections) {
+            for ((collection, folder) in places()) {
                 context.contentResolver.query(
                     collection,
                     arrayOf(MediaStore.MediaColumns._ID),
@@ -434,6 +509,12 @@ class DownloadService : Service() {
                 }
             }
             return null
+        }
+
+        /** The bytes of the phone's copy of [name] (a picture, to show), or null. */
+        fun readLocal(context: Context, name: String): ByteArray? {
+            val uri = localUri(context, name) ?: return null
+            return context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }
 
         /** Removes the phone's copy of [name]. The file on the camera is not touched. */

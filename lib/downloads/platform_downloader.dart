@@ -94,6 +94,10 @@ class PlatformDownloader implements Downloader {
       _methods.invokeMethod<String>('localUri', {'name': name});
 
   @override
+  Future<Uint8List?> readLocal(String name) =>
+      _methods.invokeMethod<Uint8List>('readLocal', {'name': name});
+
+  @override
   Future<bool> deleteLocal(String name) async =>
       await _methods.invokeMethod<bool>('deleteLocal', {'name': name}) ?? false;
 

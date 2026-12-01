@@ -6,14 +6,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'credentials.dart';
 import 'session.dart';
+import 'sync_margin.dart';
 
 /// The Android side of the background clock sync (CameraWatch.kt).
 abstract class WatchPlatform {
-  /// Starts the service, or gives it new camera details.
+  /// Starts the service, or gives it new camera details. A camera clock within
+  /// [margin] of the phone's is left alone.
   Future<void> start({
     required String ssid,
     required String password,
     required bool newClip,
+    required Duration margin,
   });
 
   Future<void> stop();
@@ -37,10 +40,12 @@ class MethodChannelWatchPlatform implements WatchPlatform {
     required String ssid,
     required String password,
     required bool newClip,
+    required Duration margin,
   }) => _channel.invokeMethod('start', {
     'ssid': ssid,
     'password': password,
     'newClip': newClip,
+    'marginSeconds': margin.inSeconds,
   });
 
   @override
@@ -64,6 +69,7 @@ class FakeWatchPlatform implements WatchPlatform {
   bool running = false;
   String? ssid;
   bool? newClip;
+  Duration? margin;
   bool unrestricted = false;
 
   @override
@@ -71,11 +77,13 @@ class FakeWatchPlatform implements WatchPlatform {
     required String ssid,
     required String password,
     required bool newClip,
+    required Duration margin,
   }) async {
     calls.add('start');
     running = true;
     this.ssid = ssid;
     this.newClip = newClip;
+    this.margin = margin;
   }
 
   @override
@@ -139,6 +147,11 @@ class CameraWatchController extends Notifier<WatchSettings> {
       sessionProvider.select((s) => s.saved),
       (_, saved) => _apply(saved),
     );
+    // The sync margin is a setting of its own; the service follows it too.
+    ref.listen(
+      syncMarginProvider,
+      (_, _) => _apply(ref.read(sessionProvider).saved),
+    );
     Future.microtask(_load);
     return const WatchSettings();
   }
@@ -170,6 +183,7 @@ class CameraWatchController extends Notifier<WatchSettings> {
           ssid: saved.ssid,
           password: saved.password,
           newClip: state.newClip,
+          margin: ref.read(syncMarginProvider),
         );
       } else {
         await platform.stop();

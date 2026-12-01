@@ -80,10 +80,9 @@ class PlatformCameraTransport implements CameraTransport {
       .receiveBroadcastStream({'url': url})
       .map((e) => e as Uint8List)
       .handleError(
-        (Object e) => throw TransportException(
-          'stream_ended',
-          e is PlatformException ? (e.message ?? '') : '$e',
-        ),
+        (Object e) => throw e is PlatformException
+            ? TransportException(e.code, e.message ?? '')
+            : TransportException('stream_ended', '$e'),
       );
 
   @override
@@ -127,6 +126,10 @@ class PlatformCameraTransport implements CameraTransport {
   @override
   Future<int?> signalStrength() =>
       _guard(() => _methods.invokeMethod<int>('signal'));
+
+  @override
+  Future<void> openVpnSettings() =>
+      _guard(() => _methods.invokeMethod<void>('openVpnSettings'));
 
   Future<T> _guard<T>(Future<T> Function() call) async {
     try {

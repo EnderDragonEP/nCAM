@@ -28,6 +28,10 @@
   "@both": {
     "description": "Front and rear together."
   },
+  "inset": "Inset",
+  "@inset": {
+    "description": "Live view button: the front picture with the rear one small in its top-left corner."
+  },
   "play": "Play",
   "pause": "Pause",
   "back10": "Back 10 seconds",
@@ -195,6 +199,10 @@
     }
   },
   "disconnect": "Disconnect",
+  "reconnect": "Reconnect",
+  "@reconnect": {
+    "description": "Home page, while the background clock sync waits for the camera: join it now."
+  },
   "scanNone": "No networks found. Turn Wi-Fi on, or type the name.",
   "scanNoPermission": "Without that permission, networks can't be listed. You can type the name.",
   "scanFailed": "Scan failed: {detail}",
@@ -324,6 +332,27 @@
   },
   "cameraError": "Camera error: {detail}",
   "@cameraError": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "vpnBlockedTitle": "VPN is blocking the camera",
+  "vpnBlockedBody": "Exclude nCAM in your VPN app (split tunnelling), or turn the VPN off.",
+  "@vpnBlockedBody": {
+    "description": "Home page card under vpnBlockedTitle, above the VPN settings button."
+  },
+  "vpnBlockedShort": "A VPN is blocking the camera: exclude nCAM, or turn the VPN off.",
+  "@vpnBlockedShort": {
+    "description": "Live view message when a VPN blocks the camera."
+  },
+  "vpnSettings": "VPN settings",
+  "@vpnSettings": {
+    "description": "Button that opens Android's VPN settings."
+  },
+  "vpnSettingsFailed": "Could not open VPN settings: {detail}",
+  "@vpnSettingsFailed": {
     "placeholders": {
       "detail": {
         "type": "String"
@@ -705,6 +734,20 @@
       }
     }
   },
+  "showPicture": "View picture",
+  "@showPicture": {
+    "description": "Tooltip of the button that opens a picture the camera took."
+  },
+  "pictureNotSaved": "Not on the phone, and the camera isn't connected.",
+  "pictureNotOnCamera": "No longer on the camera.",
+  "pictureShowFailed": "Could not show the picture: {detail}",
+  "@pictureShowFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "playbackSpeed": "Playback speed",
   "speedNormal": "Normal",
   "@speedNormal": {
@@ -873,12 +916,35 @@
   "autoConnectHint": "Join the saved camera when the app opens.",
   "syncOnConnect": "Sync time on connect",
   "syncOnConnectHint": "Set the camera clock to the phone's.",
+  "syncMargin": "Sync margin",
+  "syncMarginHint": "Skip the sync when the clock is this close.",
+  "@syncMarginHint": {
+    "description": "Under Settings → Background: it applies to the background clock sync only."
+  },
+  "syncMarginAlways": "Always sync",
+  "@syncMarginAlways": {
+    "description": "Sync margin choice: set the camera clock every time, however close it is."
+  },
+  "syncMarginValue": "±{span}",
+  "@syncMarginValue": {
+    "description": "A sync margin, e.g. \"±5 s\".",
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "syncMarginExplain": "Only checked while the camera records.",
+  "@syncMarginExplain": {
+    "description": "In the sync margin dialog: the camera's clock can only be read while it records; otherwise it is always set."
+  },
   "autoPip": "Auto picture-in-picture",
   "autoPipHint": "Float video when you leave the app.",
   "sectionBackground": "Background",
   "watchTitle": "Background clock sync",
   "watchHint": "Sets the camera clock whenever it starts.",
   "watchNeedsCamera": "Connect to the camera first.",
+  "watchSwitchOnHome": "The switch is on the home page.",
   "watchNewClip": "New clip after sync",
   "watchNewClipHint": "Cuts the wrongly dated clip short (2 s gap).",
   "watchBattery": "No battery limits",

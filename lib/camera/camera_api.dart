@@ -161,12 +161,20 @@ class NovatekCameraApi implements CameraApi {
       final reply = await _transport.get('$baseUrl$recordingsFolder');
       final files = parseFolderPage(reply.text);
       if (files == null) rethrow;
-      return files;
+      // The folder only exists once the camera has taken a picture; until then the
+      // server answers with its "Page Not found" page.
+      final pictures = parseFolderPage(
+        (await _transport.get('$baseUrl$picturesFolder')).text,
+      );
+      return [...files, ...?pictures];
     }
   }
 
-  /// Where the camera keeps its recordings (measured; nothing else is on the card).
+  /// Where the camera keeps its recordings (measured).
   static const recordingsFolder = '/Novatek/Movie/';
+
+  /// Where the camera keeps the pictures it takes (seen 2026-11-23).
+  static const picturesFolder = '/Novatek/Photo/';
 
   @override
   Future<String> liveViewUrl() async {
