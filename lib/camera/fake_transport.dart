@@ -147,6 +147,16 @@ class FakeCameraTransport implements CameraTransport {
   /// from 12 Nov on.
   bool refuseListWhileRecording = false;
 
+  /// Sends the file list only in playback mode (command 3001, par 2), where the
+  /// vendor's app reads it.
+  bool listNeedsPlaybackMode = false;
+
+  /// Sends an empty list while it is neither recording nor in playback mode.
+  bool emptyListWhenStopped = false;
+
+  /// The camera is in playback mode.
+  bool playbackMode = false;
+
   /// How many times the app asked to join the camera.
   int connectCount = 0;
 
@@ -255,7 +265,10 @@ class FakeCameraTransport implements CameraTransport {
       '/Novatek/Photo/' when files.any((f) => f.folder == 'Photo') => 'Photo',
       _ => null,
     };
-    if (cmd == null && folder != null && folderPageAvailable) {
+    if (cmd == null &&
+        folder != null &&
+        folderPageAvailable &&
+        !listNeedsPlaybackMode) {
       _grow();
       final listed = [
         for (final f in files)
@@ -313,6 +326,16 @@ class FakeCameraTransport implements CameraTransport {
       case 2001:
         _setRecording(q['par'] == '1');
         body = _function(2001);
+      case 3001:
+        // Playback mode stops recording; movie mode does not restart it (measured).
+        playbackMode = q['par'] == '2';
+        if (playbackMode) _setRecording(false);
+        body = _function(3001);
+      case 3015
+          when emptyListWhenStopped && recordingSeconds == 0 && !playbackMode:
+        body = fileListXml(const []);
+      case 3015 when listNeedsPlaybackMode && !playbackMode:
+        body = _function(3015, status: -3);
       case 3010:
         formatted = true;
         files.clear();

@@ -89,7 +89,8 @@ Tests to run on the real phone (Galaxy S24 Ultra, Android 17) and the real camer
 | D15 | During a download, take a phone call or switch to another app for five minutes. | Download continues. | |
 | D16 | Fill the phone until less than 1 GB is free, then download a large clip. | Fails with a readable message. No crash, and no half-file appears in the gallery. | |
 | D17 | Camera recording, fresh start of the app: open Recordings, then Refresh. | The list shows (read from the camera's folder page), with the clip being recorded marked "Recording now". Downloading a finished clip works and the camera keeps recording. Save the log afterwards either way. | Pass (reported 11-19; live view also ran during the download, slightly stuttery) |
-| D18 | Only if D17 shows no list: tap "Pause recording to read the list", confirm. | The camera stops for a few seconds, the list shows, "the camera is recording again", and the home page shows it recording. The clip that was being recorded can now be downloaded. | Not needed: D17 passed |
+| D18 | Camera recording, on a day it sends no list (D17 fails): open Recordings, then Refresh. | Without asking, the camera stops for a few seconds, the list shows, and a message says "List read. Recording again." The home page shows it recording. The clip that was being recorded can now be downloaded. Save the log afterwards either way. | |
+| D19 | Stop recording on the camera, then open Recordings and Refresh. | The list shows and the camera stays stopped: the app does not start recording. Live view still works afterwards. | |
 
 ## E. Fast download — **parked**
 

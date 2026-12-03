@@ -40,8 +40,46 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
     // Fresh list every time the page opens. After the first frame, because starting a
     // refresh changes the session while the page is still being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(sessionProvider.notifier).refreshWhenIdle();
+      if (mounted) _refresh();
     });
+  }
+
+  /// The list was already read the hard way ([_readPaused]) since it last came by
+  /// itself; a camera that still sends none is not paused over and over.
+  bool _pausedForList = false;
+
+  /// Reads the list again.
+  Future<void> _refresh() {
+    _pausedForList = false;
+    return ref.read(sessionProvider.notifier).refreshWhenIdle();
+  }
+
+  /// The camera refused its list, or, stopped, sent an empty one (it may only list in
+  /// playback mode then).
+  static bool _noList(SessionState s) =>
+      s.filesError != null ||
+      (s.files != null &&
+          s.files!.isEmpty &&
+          s.status != null &&
+          s.status!.hasCard &&
+          !s.status!.isRecording);
+
+  /// The camera sent no list: pause recording for the few seconds it takes to read it,
+  /// without asking, as the vendor's app does.
+  Future<void> _readPaused() async {
+    if (!mounted || _pausedForList) return;
+    final session = ref.read(sessionProvider);
+    if (!session.connected || session.busy || !_noList(session)) return;
+    _pausedForList = true;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final wasRecording = session.status?.isRecording ?? false;
+    final problem = await ref
+        .read(sessionProvider.notifier)
+        .refreshPausingRecording();
+    if (!mounted) return;
+    final note = problem?.call(l) ?? (wasRecording ? l.pauseToListDone : null);
+    if (note != null) messenger.showSnackBar(SnackBar(content: Text(note)));
   }
 
   @override
@@ -199,6 +237,14 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // No list (while it records, some days): read it with recording paused. Once the
+    // session is idle, and not from inside its own change.
+    ref.listen(
+      sessionProvider.select((s) => s.connected && !s.busy && _noList(s)),
+      (_, stuck) {
+        if (stuck) Future.microtask(_readPaused);
+      },
+    );
     ref.watch(recordingGuardProvider);
     final session = ref.watch(sessionProvider);
     final names = ref.watch(clipNamesProvider);
@@ -326,7 +372,7 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
                     tooltip: l.refresh,
                     onPressed: session.busy || !session.connected
                         ? null
-                        : ref.read(sessionProvider.notifier).refresh,
+                        : () => _refresh(),
                     icon: const Icon(Icons.refresh),
                   ),
                 ],
@@ -389,12 +435,12 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
                             Text(
                               recordings.isNotEmpty
                                   ? l.noMatch(_query)
+                                  : session.connected && session.busy
+                                  ? l.readingCard
                                   : session.filesError != null
                                   ? session.filesError!(l)
                                   : session.connected
-                                  ? (session.busy
-                                        ? l.readingCard
-                                        : l.noRecordings)
+                                  ? l.noRecordings
                                   : l.connectToSeeRecordings,
                               textAlign: TextAlign.center,
                             ),
@@ -413,7 +459,7 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
                       ),
                     )
                   : RefreshIndicator(
-                      onRefresh: ref.read(sessionProvider.notifier).refresh,
+                      onRefresh: _refresh,
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         keyboardDismissBehavior:

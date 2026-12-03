@@ -564,8 +564,10 @@ class SessionController extends Notifier<SessionState> {
 
   /// For a camera that will not list its files while it records: stops recording, reads
   /// the list, and starts recording again, whatever happens in between. The camera
-  /// closes the clip it was writing, so that one can be downloaded too. Returns an
-  /// error message, or null when the list was read and recording runs again.
+  /// closes the clip it was writing, so that one can be downloaded too. If the list is
+  /// still refused, it is read in playback mode, where the vendor's app reads it. A
+  /// camera that was not recording is left that way. Returns an error message, or null
+  /// when the list was read and the camera is back as it was.
   Future<Msg?> refreshPausingRecording() async {
     if (!state.connected || state.busy) return null;
     final gen = _generation;
@@ -574,22 +576,37 @@ class SessionController extends Notifier<SessionState> {
     final retry = ref.read(cameraRetryDelayProvider);
     state = state.copyWith(busy: true, error: null);
     Msg? problem;
-    try {
-      await _api.setRecording(false);
-      for (var i = 0; i < 10; i++) {
-        if (await _api.recordingSeconds() == 0) break;
-        await Future<void>.delayed(wait);
-      }
-      List<CameraFile>? files;
-      for (var i = 0; i < 4 && files == null; i++) {
+    var wasRecording = state.status?.isRecording ?? true;
+    var playback = false;
+    Future<List<CameraFile>?> read(int tries) async {
+      for (var i = 0; i < tries; i++) {
         try {
-          files = [
+          return [
             for (final f in await _api.listFiles())
               if (f.isMedia) f,
           ];
         } on FileListUnavailable {
           await Future<void>.delayed(retry);
         }
+      }
+      return null;
+    }
+
+    try {
+      wasRecording = await _api.recordingSeconds() > 0;
+      List<CameraFile>? files;
+      if (wasRecording) {
+        await _api.setRecording(false);
+        for (var i = 0; i < 10; i++) {
+          if (await _api.recordingSeconds() == 0) break;
+          await Future<void>.delayed(wait);
+        }
+        files = await read(4);
+      }
+      if (files == null) {
+        playback = true;
+        await _api.setPlaybackMode(true);
+        files = await read(4);
       }
       if (stale()) return null;
       if (files == null) {
@@ -605,18 +622,29 @@ class SessionController extends Notifier<SessionState> {
     } catch (e) {
       problem = (AppLocalizations l) => l.listReadFailed('$e');
     } finally {
-      // Never leave the camera stopped.
+      // Never leave the camera stopped, or in playback mode (no live view there).
       Msg? restart;
       try {
-        await _api.setRecording(true);
-        await Future<void>.delayed(wait);
+        if (playback) {
+          try {
+            await _api.setPlaybackMode(false);
+          } catch (_) {
+            // Starting to record puts it back in movie mode too.
+          }
+        }
+        if (wasRecording) {
+          await _api.setRecording(true);
+          await Future<void>.delayed(wait);
+        }
         final status = await _api.status();
         if (!stale()) state = state.copyWith(status: status);
-        if (!status.isRecording) {
+        if (wasRecording && !status.isRecording) {
           restart = (AppLocalizations l) => l.recordingDidNotRestart;
         }
       } catch (e) {
-        restart = (AppLocalizations l) => l.recordingMaybeOff('$e');
+        if (wasRecording) {
+          restart = (AppLocalizations l) => l.recordingMaybeOff('$e');
+        }
       }
       if (!stale()) state = state.copyWith(busy: false);
       final first = problem;

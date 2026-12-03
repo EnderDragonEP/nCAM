@@ -237,12 +237,18 @@ void main() {
       WidgetTester tester, {
       bool refuseWhileRecording = false,
       bool folderPage = true,
+      bool playbackOnly = false,
+      bool recording = true,
+      bool emptyWhenStopped = false,
       List<FakeFile> extraFiles = const [],
     }) async {
       camera = FakeCameraTransport()
         ..cameraClock = (() => DateTime(2026, 11, 11, 19, 57, 54))
         ..refuseListWhileRecording = refuseWhileRecording
+        ..listNeedsPlaybackMode = playbackOnly
+        ..emptyListWhenStopped = emptyWhenStopped
         ..folderPageAvailable = folderPage;
+      if (!recording) camera.recordingSeconds = 0;
       camera.files.addAll(extraFiles);
       downloader = FakeDownloader();
       await tester.pumpWidget(
@@ -292,23 +298,79 @@ void main() {
       expect(find.byIcon(Icons.download), findsNWidgets(4));
     });
 
-    testWidgets('with no list at all, recording can be paused to read it', (
+    testWidgets('with no list at all, recording is paused to read it', (
       tester,
     ) async {
+      // As the vendor's app does, without asking.
       await open(tester, refuseWhileRecording: true, folderPage: false);
-      expect(
-        find.textContaining("won't send its list while recording"),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Pause recording to read the list'));
-      await tester.pumpAndSettle();
-      expect(find.text('Pause recording?'), findsOneWidget);
-      await tester.tap(find.text('Pause and read'));
-      await tester.pumpAndSettle();
-
       expect(find.text('List read. Recording again.'), findsOneWidget);
       expect(find.text('19:22:57 · 45 s'), findsOneWidget);
       expect(camera.recordingSeconds, greaterThan(0));
+      expect(
+        camera.requests
+            .where((u) => u.contains('cmd=2001'))
+            .map((u) => u.split('cmd=').last),
+        ['2001&par=0', '2001&par=1'],
+      );
+
+      // And again on Refresh.
+      camera.requests.clear();
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('19:22:57 · 45 s'), findsOneWidget);
+      expect(
+        camera.requests.where((u) => u.contains('cmd=2001')),
+        hasLength(2),
+      );
+      expect(camera.recordingSeconds, greaterThan(0));
+    });
+
+    testWidgets('a list the camera only sends in playback mode is read there', (
+      tester,
+    ) async {
+      await open(tester, playbackOnly: true);
+      expect(find.text('List read. Recording again.'), findsOneWidget);
+      expect(find.text('19:22:57 · 45 s'), findsOneWidget);
+      expect(camera.playbackMode, isFalse);
+      expect(camera.recordingSeconds, greaterThan(0));
+    });
+
+    testWidgets('an empty list from a stopped camera is checked on its pages', (
+      tester,
+    ) async {
+      await open(tester, emptyWhenStopped: true, recording: false);
+      expect(find.text('19:22:57 · 45 s'), findsOneWidget);
+      expect(camera.requests.where((u) => u.contains('cmd=3001')), isEmpty);
+      expect(camera.recordingSeconds, 0);
+    });
+
+    testWidgets('and with no pages either, in playback mode', (tester) async {
+      await open(
+        tester,
+        emptyWhenStopped: true,
+        recording: false,
+        folderPage: false,
+      );
+      expect(find.text('19:22:57 · 45 s'), findsOneWidget);
+      expect(
+        camera.requests
+            .where((u) => u.contains('cmd=3001'))
+            .map((u) => u.split('cmd=').last),
+        ['3001&par=2', '3001&par=1'],
+      );
+      expect(camera.recordingSeconds, 0);
+      expect(camera.requests.where((u) => u.contains('cmd=2001')), isEmpty);
+    });
+
+    testWidgets('a stopped camera is not started to read the list', (
+      tester,
+    ) async {
+      await open(tester, playbackOnly: true, recording: false);
+      expect(find.text('19:22:57 · 45 s'), findsOneWidget);
+      expect(find.text('List read. Recording again.'), findsNothing);
+      expect(camera.playbackMode, isFalse);
+      expect(camera.recordingSeconds, 0);
+      expect(camera.requests.where((u) => u.contains('cmd=2001')), isEmpty);
     });
 
     testWidgets('a recording can be played from the camera without saving it', (

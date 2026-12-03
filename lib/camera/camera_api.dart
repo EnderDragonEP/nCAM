@@ -40,6 +40,10 @@ abstract class CameraApi {
   /// Starts or stops recording.
   Future<void> setRecording(bool on);
 
+  /// Switches the camera to playback mode (which stops recording) or back to movie
+  /// mode. The vendor's app goes to playback mode before it lists the files.
+  Future<void> setPlaybackMode(bool on);
+
   /// Erases the SD card. Cannot be undone.
   Future<void> formatCard();
 
@@ -65,6 +69,7 @@ class NovatekCameraApi implements CameraApi {
   static const cmdViewIndex = 3028;
   static const cmdDeleteFile = 4003;
   static const cmdRecord = 2001;
+  static const cmdMode = 3001;
   static const cmdSetSsid = 3003;
   static const cmdSetPassword = 3004;
   static const cmdFormat = 3010;
@@ -154,7 +159,14 @@ class NovatekCameraApi implements CameraApi {
   @override
   Future<List<CameraFile>> listFiles() async {
     try {
-      return parseFileList(await _body(cmdFileList));
+      final files = parseFileList(await _body(cmdFileList));
+      if (files.isNotEmpty) return files;
+      // An empty list is not always an empty card: ask the folder pages too.
+      final pages = [
+        for (final folder in [recordingsFolder, picturesFolder])
+          ...?parseFolderPage((await _transport.get('$baseUrl$folder')).text),
+      ];
+      return pages;
     } on FileListUnavailable {
       // While it records, this camera often refuses the list (status -3), but its web
       // server still shows the recordings folder as a page.
@@ -219,6 +231,9 @@ class NovatekCameraApi implements CameraApi {
 
   @override
   Future<void> setRecording(bool on) => _ok(cmdRecord, par: on ? 1 : 0);
+
+  @override
+  Future<void> setPlaybackMode(bool on) => _ok(cmdMode, par: on ? 2 : 1);
 
   @override
   Future<void> formatCard() =>
